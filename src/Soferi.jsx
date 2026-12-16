@@ -1,3 +1,5 @@
+import { useFleet, locked } from './fleet'
+import { Assignment, Review, Issues, History } from './Operations'
 import { useEffect, useState } from 'react'
 import { collection, onSnapshot } from 'firebase/firestore'
 import { db } from './firebase'
@@ -60,7 +62,15 @@ export default function Soferi() {
       stopFoi()
     }
   }, [])
-  const selected = foi.find((f) => f.id === selectedId)
+  const assignments = useFleet('alocariV2')
+  const reviews = useFleet('validariV2')
+  const issues = useFleet('incidenteV2')
+  const reviewMap = new Map(reviews.rows.map((r) => [r.id, r]))
+  const sheets = new Map(foi.map((f) => [f.id, f]))
+  for (const r of reviews.rows) if (locked(r)) sheets.set(r.id, { ...r.sheet, id: r.id })
+  const selected = sheets.get(selectedId)
+  const [pending, setPending] = useState(false)
+  const waiting = reviews.rows.filter((r) => r.state === 'Trimisă').length
   const [query, setQuery] = useState('')
   const [month, setMonth] = useState('')
   const [people, setPeople] = useState(false)
@@ -72,7 +82,8 @@ export default function Soferi() {
       .replace(/[\s-]/g, '')
   const search = clean(query)
   const months = [...new Set(foi.map((f) => f.luna).filter(Boolean))].sort().reverse()
-  const matching = foi
+  const matching = [...sheets.values()]
+    .filter((f) => !pending || reviewMap.get(f.id)?.state === 'Trimisă')
     .filter(
       (f) =>
         (!month || month === f.luna) &&
@@ -145,6 +156,24 @@ export default function Soferi() {
               </div>
             ))}
           </div>
+          {!people && (
+            <>
+              <div className="opline">
+                <button aria-pressed={pending} onClick={() => setPending(!pending)}>
+                  {pending ? 'Toate foile' : 'Spre aprobare · ' + waiting}
+                </button>
+                {reviews.error}
+              </div>
+              <Issues issues={issues} />
+              {!!stats.length && (
+                <details className="ops">
+                  <summary>Kilometri pe camion · selecția curentă</summary>
+                  <Chart stats={stats} />
+                </details>
+              )}
+            </>
+          )}
+          {people && assignments.error}
           <section className="register">
             <div className="filters">
               <input
@@ -192,7 +221,7 @@ export default function Soferi() {
                   <thead>
                     <tr>
                       {(people
-                        ? ['Nume', 'Rol', 'Stare']
+                        ? ['Nume', 'Rol', 'Stare', 'Vehicule și istoric']
                         : ['Șofer', 'Camion', 'Luna', 'Kilometri', 'Acțiune']
                       ).map((v) => (
                         <th key={v}>{v}</th>
@@ -218,12 +247,19 @@ export default function Soferi() {
                                 {u.active ? 'Activ' : 'Inactiv'}
                               </span>
                             </td>
+                            <td>
+                              {u.role === 'sofer' && assignments.ready && (
+                                <Assignment user={u} value={assignments.rows.find((a) => a.id === u.id)} />
+                              )}
+                            </td>
                           </tr>
                         ))
                       : stats.map(({ f, km, hasKm }) => (
                           <tr key={f.id}>
                             <td>
                               <strong>{f.ownerName || f.continut?.sofer || EMPTY}</strong>
+                              <br />
+                              <small>{reviewMap.get(f.id)?.state || 'În lucru'}</small>
                             </td>
                             <td>
                               <span className="plate">{f.numar || EMPTY}</span>
@@ -272,9 +308,36 @@ export default function Soferi() {
               {exportError}
             </p>
           )}
+          {reviewMap.has(selected.id) && (
+            <Review key={'review-' + selected.id} review={reviewMap.get(selected.id)} />
+          )}
+          {selected.ownerUid && (
+            <div className="no-print">
+              <History uid={selected.ownerUid} />
+            </div>
+          )}
           <Foaie key={selected.id} month={selected.luna} data={normalize(selected.continut)} />
         </section>
       )}
     </main>
   )
+}
+
+function Chart({ stats }) {
+  const sums = new Map()
+  for (const { f, km } of stats) {
+    if (km === null) continue
+    const plate = f.numar?.toUpperCase().replace(/[ -]/g, '') || 'Nespecificat'
+    sums.set(plate, (sums.get(plate) || 0) + km)
+  }
+  const max = Math.max(1, ...sums.values())
+  return [...sums]
+    .sort((a, b) => b[1] - a[1])
+    .map(([plate, km]) => (
+      <div key={plate} className="km-bar">
+        <b>{plate}</b>
+        <meter min={0} max={max} value={km} />
+        <span>{km.toLocaleString('ro-RO')} km</span>
+      </div>
+    ))
 }

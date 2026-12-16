@@ -1,3 +1,6 @@
+import { Issues, History } from './Operations'
+import { event } from './fleet'
+import { numberKm } from './routes'
 import { useEffect, useState } from 'react'
 import { collection, doc, onSnapshot, writeBatch, getDoc, Bytes } from 'firebase/firestore'
 import { db } from './firebase'
@@ -90,7 +93,19 @@ function Icon({ truck }) {
   )
 }
 
-export default function Camioane({ uid, profile, plate, open, setPage }) {
+export default function Camioane({
+  assignment,
+  stats,
+  routes,
+  reviews,
+  issues,
+  onSheet,
+  uid,
+  profile,
+  plate,
+  open,
+  setPage,
+}) {
   const [rows, setRows] = useState([])
   const [status, setStatus] = useState('Se încarcă…')
   const [ready, setReady] = useState(false)
@@ -149,7 +164,28 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
   const entries = rows
     .filter((r) => r.kind === 'entry')
     .sort((a, b) => remaining(a, day) - remaining(b, day) || b.date.localeCompare(a.date))
-  const alerts = entries.filter((r) => remaining(r, day) <= 30)
+  const assigned = [assignment?.truck, ...(assignment?.trailers || [])].filter(Boolean)
+  const odometer = new Map()
+  function track(id, n) {
+    if (Number.isFinite(n)) odometer.set(id, Math.max(odometer.get(id) || 0, n))
+  }
+  entries.forEach((r) => track(r.truck, numberKm(r.km)))
+  routes.forEach((r) => track(plateKey(plate || ''), numberKm(r.kmSosire)))
+  const due = (r) => !r.archived && r.nextKm && odometer.get(r.truck) >= Number(r.nextKm)
+  const alerts = entries.filter((r) => remaining(r, day) <= 30 || due(r))
+  const severity = (r) =>
+    due(r) || remaining(r, day) <= 3 ? 'urgent' : remaining(r, day) <= 7 ? 'soon' : 'notice'
+  const alertText = (r) =>
+    [
+      due(r) ? 'Prag atins · ' + r.nextKm + ' km' : '',
+      remaining(r, day) <= 30 ? notice(remaining(r, day)) : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  const count =
+    alerts.length +
+    reviews.rows.filter((r) => r.state === 'Returnată').length +
+    issues.rows.filter((r) => r.state !== 'Rezolvată').length
   function scope(id) {
     if (id === personalKey) return 'personal'
     return vehicles.find((v) => v.id === id)?.vehicleType === 'trailer' ? 'trailer' : 'tractor'
@@ -185,6 +221,7 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
           plate: draft.plate.trim().toUpperCase(),
           model: draft.model.trim(),
         })
+        event(batch, uid, 'Vehicul adăugat · ' + id)
         await batch.commit()
         setSelected(id)
       } else {
@@ -212,6 +249,13 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
           item.file = { name: file.name, type: file.type, count }
         }
         batch.set(ref, item)
+        event(
+          batch,
+          uid,
+          personal
+            ? 'Registru personal actualizat'
+            : subject(item.truck) + ' · ' + item.category + (item.archived ? ' arhivat' : ' actualizat'),
+        )
         await batch.commit()
         setHistory(!!item.archived)
       }
@@ -255,6 +299,15 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
             year: 'numeric',
           })}
         </p>
+        <div className="opline">
+          <strong>
+            {stats.count} curse · {Number(stats.total.toFixed(2))} km
+          </strong>
+          {!!assigned.length && <span>Alocare · {assigned.join(' / ')}</span>}
+          <button onClick={() => document.getElementById('alerts').scrollIntoView({ behavior: 'smooth' })}>
+            Notificări · {count}
+          </button>
+        </div>
         <div className="choices">
           <button onClick={() => setPage('sofer')}>
             <Icon />
@@ -292,6 +345,28 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
             {!!alerts.length && <b>Termene de verificat · {alerts.length}</b>}
           </button>
         </div>
+        <h3 id="alerts">Notificări și activitate</h3>
+        {reviews.error ||
+          reviews.rows.slice(0, 12).map((r) => (
+            <button className="deadline" key={r.id} onClick={() => onSheet(r.sheet.luna)}>
+              <strong>
+                {r.sheet.luna} · {r.state}
+              </strong>
+              {r.note || 'Vezi foaia'}
+            </button>
+          ))}
+        {stats.count > 0 && stats.warnings.length > 0 && (
+          <button className="deadline" onClick={() => setPage('sofer')}>
+            Verifică foaia · {stats.warnings.length} observații
+          </button>
+        )}
+        <Issues
+          issues={issues}
+          uid={uid}
+          name={profile.name || 'Șofer'}
+          vehicles={[...new Set([...assigned, ...vehicles.map((v) => v.plate), plate].filter(Boolean))]}
+        />
+        <History uid={uid} />
         {!!alerts.length && <h3>Termene de verificat</h3>}
         {alerts.map((r) => (
           <button
@@ -310,7 +385,7 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
               {subject(r.truck)} · <strong>{r.category}</strong>
             </span>
             <span>
-              {format(r.expiry)} <b className="warning">{notice(remaining(r, day))}</b>
+              {r.expiry && format(r.expiry)} <b className={'warning ' + severity(r)}>{alertText(r)}</b>
             </span>
           </button>
         ))}
@@ -429,7 +504,12 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
                       </p>
                     )}
                     {r.km && <p>Kilometraj {r.km} km</p>}
-                    {r.nextKm && <p>Următoarea intervenție la {r.nextKm} km</p>}
+                    {r.nextKm && (
+                      <p>
+                        Următoarea intervenție la {r.nextKm} km{' '}
+                        {due(r) && <b className="warning urgent">Prag atins</b>}
+                      </p>
+                    )}
                     <p className="notes">{r.notes}</p>
                     {r.file && (
                       <button className="plain" onClick={() => download(r)}>

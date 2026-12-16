@@ -1,0 +1,280 @@
+@media screen {
+  .ops,
+  .opline {
+    color: var(--ink);
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+    margin: 12px 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    text-align: left;
+  }
+  .ops summary {
+    cursor: pointer;
+    color: var(--sea);
+    font-weight: 650;
+  }
+  .ops .opline {
+    padding: 0;
+    border: 0;
+    margin: 0 0 10px;
+  }
+  .ops form,
+  .opline,
+  .ops article {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .ops article {
+    border-top: 1px solid var(--line);
+    padding: 14px 0;
+  }
+  .ops form {
+    padding: 12px 0;
+    align-items: end;
+    box-shadow: none;
+    border: 0;
+  }
+  .ops label {
+    display: grid;
+    font-size: 13px;
+    font-weight: 600;
+    gap: 5px;
+    max-width: 100%;
+    flex: 1 1 155px;
+  }
+  .ops :is(input, textarea, select) {
+    padding: 10px;
+    font-size: 16px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    max-width: 100%;
+    width: 100%;
+    min-width: 0;
+  }
+  .ops button:disabled,
+  .opline button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .km-bar {
+    display: grid;
+    grid-template-columns: 1fr 2fr 1fr;
+    align-items: center;
+    gap: 12px;
+    margin: 12px 0;
+  }
+  .km-bar meter {
+    width: 100%;
+    height: 24px;
+  }
+  .fleet .warning.urgent {
+    background: #ffe5e5;
+    color: #992c29;
+  }
+  .fleet .warning.soon {
+    background: #ffe2c4;
+    color: #894011;
+  }
+  .beacris-admin-table .ops {
+    min-width: 175px;
+    max-width: 310px;
+    margin: 0;
+    padding: 8px;
+  }
+  .belacris-session.dark {
+    color-scheme: dark;
+    --ink: #e7f2fa;
+    --sea: #68ebd0;
+    --muted: #bad2de;
+    --line: #39556b;
+    --base: #0c1e2b;
+    color: var(--ink);
+    background: var(--base);
+    min-height: 100dvh;
+  }
+  .dark
+    :is(
+      .ops,
+      .opline,
+      .fleet article,
+      .fleet form,
+      .register,
+      .metrics > div,
+      .beacris-admin-preview,
+      .toolbar,
+      .sheet-tools,
+      .day-picker,
+      .deadline,
+      .switcher,
+      .route-sheet,
+      .date-dialog
+    ) {
+    background: #152e41;
+    color: var(--ink);
+  }
+  .dark :is(.beacris-admin, .fleet, .application, .sheet-scroll) {
+    color: var(--ink);
+    background: var(--base);
+  }
+  .dark
+    :is(
+      .fleet p,
+      .toolbar > span,
+      .metrics strong,
+      .filters,
+      .beacris-admin-table,
+      .application label,
+      .day-picker
+    ) {
+    color: var(--ink);
+  }
+  .dark
+    :is(
+      input,
+      select,
+      textarea,
+      .fleet input,
+      .fleet select,
+      .fleet textarea,
+      .route-sheet td input,
+      .route-sheet td textarea,
+      .route-sheet td button,
+      .route-sheet .day-value
+    ) {
+    background: #102637;
+    color: var(--ink);
+    border-color: var(--line);
+  }
+  .dark
+    :is(
+      .beacris-admin-table th,
+      .route-sheet th,
+      .beacris-admin-table tbody tr:hover,
+      .sheet-tools button,
+      .switcher button,
+      .route-sheet tbody td,
+      .day-picker select,
+      .sheet-frame.expanded
+    ) {
+    background: #213e53;
+    color: var(--ink);
+  }
+  .dark .route-sheet tbody td:is(:focus-within, :hover),
+  .dark .switcher button[aria-pressed='true'] {
+    background: #12645b !important;
+    color: white;
+  }
+  .dark .route-sheet td :is(button, input, textarea, .day-value) {
+    background: transparent;
+    color: var(--ink);
+  }
+  .dark .route-sheet :is(th, td) {
+    border-color: #496275;
+  }
+  .dark .plate,
+  .dark .modal,
+  .dark .modal p {
+    color: #102e41;
+  }
+  .dark .modal {
+    background: white;
+    color-scheme: light;
+  }
+  .dark .beacris-admin button,
+  .dark .belacris-session__bar button.theme,
+  .dark .application .toolbar button,
+  .dark .ops button,
+  .dark .opline button,
+  .dark .day-picker button,
+  .dark .fleet button:not(.choices button, .deadline, .plain, .switcher button) {
+    background: #12645b !important;
+    color: #fff;
+  }
+  .dark .date-grid button {
+    color: #133348;
+  }
+  .dark .date-grid button[aria-pressed='true'] {
+    color: white;
+  }
+  @media (max-width: 600px) {
+    .ops,
+    .opline {
+      padding: 10px;
+      font-size: 14px;
+    }
+    .ops form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      width: 100%;
+    }
+    .belacris-session__bar {
+      gap: 6px;
+      padding: 10px;
+    }
+    .belacris-session__bar .brand {
+      font-size: 15px;
+    }
+    .belacris-session__bar button {
+      font-size: 12px;
+      padding: 7px;
+    }
+  }
+}
+@media print {
+  .no-print,
+  .ops,
+  .opline {
+    display: none !important;
+  }
+}
+@media screen and (max-width: 680px) {
+  .beacris-admin-table:not(.sheets-list) :is(tbody, tr),
+  .beacris-admin-table:not(.sheets-list) {
+    display: block;
+  }
+  .beacris-admin-table:not(.sheets-list) thead {
+    position: absolute;
+    clip-path: inset(100%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+  }
+  .beacris-admin-table:not(.sheets-list) tr {
+    border-top: 1px solid var(--line);
+    padding: 10px 0;
+  }
+  .beacris-admin-table:not(.sheets-list) td {
+    display: inline-block;
+    padding: 6px;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
+  .beacris-admin-table:not(.sheets-list) td:last-child {
+    display: block;
+    width: 100%;
+  }
+  .beacris-admin-table:not(.sheets-list) .ops {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .ops article > div {
+    min-width: 0;
+  }
+  .ops form button {
+    white-space: normal;
+  }
+  .opline button {
+    max-width: 100%;
+    padding: 10px;
+  }
+  .belacris-session__identity {
+    order: 3;
+  }
+}

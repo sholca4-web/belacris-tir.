@@ -6,6 +6,7 @@ import App from './App'
 import Soferi from './Soferi'
 import './Login.css'
 import './BelacrisTheme.css'
+import './Operations.css'
 
 function identificatorFirebase(text) {
   const valoare = text.trim().toLowerCase()
@@ -18,6 +19,14 @@ function identificatorFirebase(text) {
 }
 
 export default function Login() {
+  const [busySheet, setBusySheet] = useState(false)
+  const [dark, setDark] = useState(() => {
+    try {
+      return localStorage.getItem('belacris.dark') === '1'
+    } catch {
+      return false
+    }
+  })
   const [user, setUser] = useState(null)
   const [profil, setProfil] = useState(null)
   const [checking, setChecking] = useState(true)
@@ -110,7 +119,7 @@ export default function Login() {
 
   if (user && profil) {
     return (
-      <div className="belacris-session">
+      <div className={dark ? 'belacris-session dark' : 'belacris-session'}>
         <div className="belacris-session__bar">
           <div className="brand">
             <img alt="" src="/favicon.svg" />
@@ -125,11 +134,28 @@ export default function Login() {
               {profil.role === 'admin' ? 'Administrator' : 'Șofer'}
             </span>
           </div>
-          <button type="button" onClick={deconectare} className="belacris-session__logout">
+          <button
+            className="theme"
+            onClick={() => {
+              try {
+                localStorage.setItem('belacris.dark', dark ? '0' : '1')
+              } catch {}
+              setDark(!dark)
+            }}
+          >
+            {dark ? 'Mod luminos' : 'Mod întunecat'}
+          </button>
+          <button
+            type="button"
+            disabled={busySheet}
+            title={busySheet ? 'Așteaptă confirmarea salvării' : undefined}
+            onClick={deconectare}
+            className="belacris-session__logout"
+          >
             Deconectare
           </button>
         </div>
-        {profil.role === 'admin' ? <Soferi /> : <App profil={profil} />}
+        {profil.role === 'admin' ? <Soferi /> : <App profil={profil} onBusy={setBusySheet} />}
       </div>
     )
   }

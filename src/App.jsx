@@ -1,13 +1,25 @@
+import { TripTools } from './TripTools'
+import { summary, departure, filled } from './routes'
+import { useFleet, locked, event, record } from './fleet'
 import Camioane from './Camioane'
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import './FoaieModel.css'
-import { doc, onSnapshot, setDoc } from 'firebase/firestore'
+import { doc, onSnapshot, writeBatch, getDocFromServer } from 'firebase/firestore'
 import { auth, db } from './firebase'
 
 import Foaie from './Foaie'
 import { normalize } from './model'
 const initial = normalize()
+function equivalent(a, b) {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b))
+    return false
+  return (
+    Object.keys(a).length === Object.keys(b).length &&
+    Object.keys(a).every((k) => Object.hasOwn(b, k) && equivalent(a[k], b[k]))
+  )
+}
 function SignModal({ onSave, onClose }) {
   const canvas = useRef(null)
   const drawing = useRef(false)
@@ -67,7 +79,7 @@ function SignModal({ onSave, onClose }) {
     </div>
   )
 }
-function App({ profil }) {
+function App({ profil, onBusy }) {
   const [page, setPage] = useState('acasa')
   const [month, setMonth] = useState(() => {
     const d = new Date()
@@ -76,6 +88,20 @@ function App({ profil }) {
   const uid = auth.currentUser?.uid
   const sheetId = uid ? `${uid}_${month}` : null
   const [fisa, setFisa] = useState(() => structuredClone(initial))
+  const assignments = useFleet('alocariV2', uid)
+  const assignment = assignments.rows[0]
+  const reviews = useFleet('validariV2', uid)
+  const review = reviews.rows.find((r) => r.id === sheetId)
+  const issues = useFleet('incidenteV2', uid)
+  const [previous, setPrevious] = useState(null)
+  const [failed, setFailed] = useState(null)
+  const [newSheet, setNewSheet] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [message, setMessage] = useState('')
+  const [sending, setSending] = useState(false)
+  useEffect(() => {
+    onBusy?.(pending || sending || !!failed)
+  }, [pending, sending, failed, onBusy])
   const [loaded, setLoaded] = useState(false)
   const [status, setStatus] = useState('Se încarcă foaia...')
   const [signatureTarget, setSignatureTarget] = useState(null)
@@ -83,15 +109,35 @@ function App({ profil }) {
   const timerRef = useRef(null)
   const dataRef = useRef(structuredClone(initial))
   const docRef = useRef(null)
+  const assigned = useRef('')
+  useEffect(() => {
+    assigned.current = assignment?.truck || ''
+  }, [assignment])
+  useEffect(() => {
+    function warn(e) {
+      if (dirtyRef.current || failed || pending) {
+        e.preventDefault()
+        e.returnValue = ''
+      }
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [failed, pending])
 
   useEffect(() => {
     if (!sheetId || !uid) return
     let active = true
     clearTimeout(timerRef.current)
     dirtyRef.current = false
+    timerRef.current = null
+    setPrevious(null)
+    setNewSheet(false)
+    setMessage('')
     setLoaded(false)
     setStatus('Se încarcă foaia...')
     const empty = structuredClone(initial)
+    empty.numar = assigned.current
+    empty.sofer = profil.name || ''
     dataRef.current = empty
     setFisa(empty)
     const reference = doc(db, 'foiParcurs', sheetId)
@@ -102,17 +148,21 @@ function App({ profil }) {
       (snapshot) => {
         if (!active) return
         const waiting = snapshot.metadata.hasPendingWrites
+        const unavailable = snapshot.metadata.fromCache && !snapshot.exists()
+        setNewSheet(!snapshot.exists() && !unavailable)
+        if (!timerRef.current) setPending(waiting)
         // Nu suprascriem ceea ce tastează șoferul înainte de sincronizare.
         if (!dirtyRef.current || (!waiting && !timerRef.current)) {
           if (snapshot.exists()) {
             const values = snapshot.data().continut || {}
             const normalized = normalize(values)
+            if (!dirtyRef.current && !equivalent(dataRef.current, normalized)) setPrevious(null)
             dataRef.current = normalized
             setFisa(normalized)
           }
           if (!waiting) dirtyRef.current = false
         }
-        setLoaded(true)
+        setLoaded(!unavailable)
         setStatus(
           waiting
             ? 'Modificări în așteptarea serverului'
@@ -124,7 +174,7 @@ function App({ profil }) {
       (error) => {
         console.error('Firestore:', error)
         if (active) {
-          setLoaded(true)
+          setLoaded(false)
           setStatus(`Eroare de sincronizare: ${error.code || error.message}`)
         }
       },
@@ -134,11 +184,19 @@ function App({ profil }) {
       clearTimeout(timerRef.current)
       unsubscribe()
     }
-  }, [sheetId, uid])
+  }, [sheetId, uid, profil.name])
 
+  const lastSent = useRef(null)
+  const changes = useRef(new Set())
   function saveNow(reference, values) {
     if (!reference || !uid) return
     setStatus('Salvare în curs...')
+    if (new Blob([JSON.stringify(values)]).size > 990000) {
+      setFailed(values)
+      setPending(false)
+      setStatus('Foaia este prea mare pentru sincronizare. Descarcă o copie înainte de a continua.')
+      return
+    }
     const payload = {
       ownerUid: uid,
       ownerName: profil?.name || 'Șofer',
@@ -147,15 +205,67 @@ function App({ profil }) {
       continut: values,
     }
     // Așteaptă confirmarea serverului prin onSnapshot; offline scrierea rămâne în coadă.
-    setDoc(reference, payload).catch((error) => {
+    lastSent.current = values
+    const batch = writeBatch(db)
+    batch.set(reference, payload)
+    event(batch, uid, month + ' · ' + [...changes.current].join(', '))
+    changes.current.clear()
+    batch.commit().catch((error) => {
+      if (docRef.current !== reference) return
+      if (!timerRef.current && values === lastSent.current) {
+        setFailed(values)
+        setPending(false)
+      }
       console.error('Eroare salvare foaie:', error)
       setStatus(`Salvarea a eșuat: ${error.code || error.message}`)
     })
   }
 
-  function updateFisa(makeNext) {
-    if (!loaded) return
-    const next = makeNext(dataRef.current)
+  const activeData =
+    newSheet && !fisa.numar && assignment?.truck ? { ...fisa, numar: assignment.truck } : fisa
+  const visible = locked(review) ? normalize(review.sheet.continut) : failed || activeData
+  const canEdit = loaded && reviews.ready && !locked(review) && !sending && !failed
+  async function submit() {
+    if (
+      !canEdit ||
+      dirtyRef.current ||
+      !confirm('Trimiți foaia? Editarea se oprește până la decizia administratorului.')
+    )
+      return
+    setSending(true)
+    try {
+      const current = await getDocFromServer(docRef.current)
+      const sheet = current.data()
+      if (
+        !sheet ||
+        summary(normalize(sheet.continut)).warnings.length ||
+        !equivalent(normalize(sheet.continut), dataRef.current)
+      )
+        throw Error()
+      await record(
+        'validariV2',
+        sheetId,
+        { uid, sheet, state: 'Trimisă', note: '' },
+        uid,
+        month + ' · Trimisă spre aprobare',
+      )
+      setMessage('')
+    } catch {
+      setMessage('Trimitere nereușită. Verifică sincronizarea și reîncearcă.')
+    } finally {
+      setSending(false)
+    }
+  }
+  function updateFisa(makeNext, description = 'Modificare foaie') {
+    if (!canEdit) return
+    changes.current.add(description)
+    const base =
+      newSheet && !dataRef.current.numar && assignment?.truck
+        ? { ...dataRef.current, numar: assignment.truck }
+        : dataRef.current
+    setPrevious(base)
+    setPending(true)
+    const next = makeNext(base)
     dataRef.current = next
     dirtyRef.current = true
     setFisa(next)
@@ -169,49 +279,104 @@ function App({ profil }) {
   }
 
   function changeMonth(next) {
-    if (!next || next === month) return
-    if (timerRef.current) {
-      clearTimeout(timerRef.current)
-      timerRef.current = null
-      saveNow(docRef.current, dataRef.current)
-    }
+    if (!next || next === month || pending || sending || failed) return
+
+    setLoaded(false)
     setMonth(next)
   }
 
   function setHeader(k, v) {
-    updateFisa((f) => ({ ...f, [k]: v }))
+    updateFisa((f) => ({ ...f, [k]: v }), 'Antet · ' + k)
   }
   function setCell(section, index, k, v, day) {
-    updateFisa((f) => {
-      const rows = [...f[section]]
-      const row = { ...rows[index] }
-      if (day && !row.data) row.data = day
-      if (k === 'data') {
-        if (v === 'Liber') {
-          row.liber = true
-        } else {
-          delete row.liber
-          row.data = v
+    updateFisa(
+      (f) => {
+        const rows = [...f[section]]
+        const row = { ...rows[index] }
+        if (section === 'parcurs' && k === 'data' && v && v !== 'Liber' && !filled(row))
+          Object.assign(row, departure(rows, index))
+        if (day && !row.data) row.data = day
+        if (k === 'data') {
+          if (v === 'Liber') {
+            row.liber = true
+          } else {
+            delete row.liber
+            row.data = v
+          }
+        } else row[k] = v
+        rows[index] = row
+        if (section === 'stationari' && v && (k === 'da' || k === 'nu')) {
+          rows[index][k === 'da' ? 'nu' : 'da'] = ''
         }
-      } else row[k] = v
-      rows[index] = row
-      if (section === 'stationari' && v && (k === 'da' || k === 'nu')) {
-        rows[index][k === 'da' ? 'nu' : 'da'] = ''
-      }
-      return { ...f, [section]: rows }
-    })
+        return { ...f, [section]: rows }
+      },
+      section + ' · rând ' + (index + 1) + ' · ' + k,
+    )
   }
   function sign(section, index, day) {
     setSignatureTarget({ section, index, day })
   }
   return (
     <div className="application">
+      {failed && (
+        <div role="alert" className="ops">
+          Salvarea nu a fost confirmată. Am păstrat copia în această pagină. Nu închide fereastra.
+          <button
+            onClick={() => {
+              const link = document.createElement('a')
+              link.href = URL.createObjectURL(
+                new Blob([JSON.stringify(failed)], { type: 'application/json' }),
+              )
+              link.download = 'Foaie-' + month + '.json'
+              link.click()
+              setTimeout(() => URL.revokeObjectURL(link.href), 3000)
+            }}
+          >
+            Descarcă copia
+          </button>
+          {!locked(review) && (
+            <button
+              onClick={() => {
+                setFailed(null)
+                setPending(true)
+                dirtyRef.current = true
+                dataRef.current = failed
+                setFisa(failed)
+                changes.current.add('Reîncercare')
+                saveNow(docRef.current, failed)
+              }}
+            >
+              Reîncearcă salvarea
+            </button>
+          )}
+          <button
+            onClick={() => {
+              if (confirm('Renunți la copia nesalvată?')) {
+                setFailed(null)
+                dirtyRef.current = false
+              }
+            }}
+          >
+            Renunță la copie
+          </button>
+        </div>
+      )}
       {page !== 'sofer' ? (
         <Camioane
           key={uid}
           uid={uid}
           profile={profil}
-          plate={fisa.numar}
+          assignment={assignment}
+          issues={issues}
+          reviews={reviews}
+          stats={summary(visible)}
+          routes={visible.parcurs}
+          onSheet={(m) => {
+            if (m !== month && (pending || failed || sending)) return
+            changeMonth(m)
+            setPage('sofer')
+          }}
+          plate={visible.numar}
           open={page === 'camioane'}
           setPage={setPage}
         />
@@ -220,12 +385,54 @@ function App({ profil }) {
           <div className="toolbar">
             <button onClick={() => setPage('acasa')}>← Înapoi</button>
             <label>
-              Luna foii <input type="month" value={month} onChange={(e) => changeMonth(e.target.value)} />
+              Luna foii{' '}
+              <input
+                type="month"
+                disabled={sending || pending || !!failed}
+                value={month}
+                onChange={(e) => changeMonth(e.target.value)}
+              />
             </label>
             <span>{status}</span>
             <button onClick={() => window.print()}>Tipărește</button>
           </div>
-          <Foaie key={month} month={month} data={fisa} edit={setCell} header={setHeader} sign={sign} />
+          {reviews.error && <p role="alert">{reviews.error} Editarea este oprită.</p>}
+          {canEdit && assignment?.truck && (
+            <div className="opline no-print">
+              Alocare · {[assignment.truck, ...assignment.trailers].join(' · ')}
+              {visible.numar !== assignment.truck && (
+                <button onClick={() => setHeader('numar', assignment.truck)}>
+                  Folosește {assignment.truck}
+                </button>
+              )}
+            </div>
+          )}
+          <TripTools
+            key={sheetId}
+            month={month}
+            data={visible}
+            change={canEdit ? updateFisa : null}
+            undo={
+              previous
+                ? () => {
+                    updateFisa(() => previous, 'Anulare')
+                    setPrevious(null)
+                  }
+                : undefined
+            }
+            canSend={status === 'Sincronizat cu Firebase'}
+            review={review}
+            submit={submit}
+            message={message}
+          />
+          <Foaie
+            key={month}
+            month={month}
+            data={visible}
+            edit={canEdit ? setCell : null}
+            header={canEdit ? setHeader : null}
+            sign={sign}
+          />
         </>
       )}
       {signatureTarget && (

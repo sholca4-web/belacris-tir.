@@ -8,7 +8,7 @@ function codeOnly(source) {
     (token.startsWith('/') ? ' ' : 'x').repeat(token.length),
   )
 }
-function extend(source) {
+function registry(source) {
   const code = codeOnly(source)
   const roots = [...code.matchAll(/\bmatch\s+\/databases\/\{([A-Za-z_]\w*)\}\/documents\s*\{/g)]
   if (roots.length !== 1) throw Error('Structura bazei Firestore nu este recunoscută. Publicarea s-a oprit.')
@@ -26,6 +26,21 @@ function extend(source) {
     throw Error('Există deja reguli diferite pentru camioaneSofer. Publicarea s-a oprit.')
   }
   return source.slice(0, insertAt) + '\n' + block + '\n' + source.slice(insertAt)
+}
+function extend(source) {
+  const withRegistry = registry(source)
+  const code = codeOnly(withRegistry)
+  const root = code.match(/\bmatch\s+\/databases\/\{([A-Za-z_]\w*)\}\/documents\s*\{/)
+  const base = fragment.replaceAll('$(database)', () => '$(' + root[1] + ')')
+  const extra = fs
+    .readFileSync(path.join(__dirname, 'flota.rules'), 'utf8')
+    .trimEnd()
+    .replaceAll('$(database)', () => '$(' + root[1] + ')')
+  const pos = withRegistry.indexOf(base, root.index) + base.length
+  if (withRegistry.slice(pos).startsWith('\n' + extra + '\n')) return withRegistry
+  if (/\b(?:alocariV2|incidenteV2|validariV2|jurnalV2|fleetRoleV2)\b/.test(code))
+    throw Error('Există reguli de flotă diferite. Publicarea s-a oprit.')
+  return withRegistry.slice(0, pos) + '\n' + extra + withRegistry.slice(pos)
 }
 async function publish() {
   const project = 'jarvis-f8677'
