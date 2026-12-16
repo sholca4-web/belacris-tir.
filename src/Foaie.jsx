@@ -1,3 +1,4 @@
+import SheetView from './SheetView'
 import { useState } from 'react'
 import { dailySections, dayIndices } from './model'
 import { tables, totalKilometri } from './model'
@@ -45,6 +46,7 @@ export default function Foaie({ data, edit, sign, header, month }) {
     if (daily && !choice && key !== 'data') {
       return (
         <>
+          {section === 'parbrizol' && key === 'int' && !day && row.data && <small>{row.data}</small>}
           {edit && (
             <textarea
               className="day-text"
@@ -108,75 +110,69 @@ export default function Foaie({ data, edit, sign, header, month }) {
           </small>
         </div>
       )}
-      <div className="sheet-scroll">
-        <div className="route-sheet">
-          <h2>FOAIE DE PARCURS</h2>
-          {day && (
-            <p>
-              Rubrici zilnice pentru {day.split('-').reverse().join('.')} · Traseele, reparațiile, lichidul de
-              parbriz și totalurile sunt lunare.
-            </p>
-          )}
-          <div className="sheet-info">
-            <b>SC BELACRIS SRL</b>
-            {info('numar', 'NUMĂR ÎNMATRICULARE')}
-            <div>
-              {info('data', 'DATA EMITERII', 'date')}
-              {info('sofer', 'CONDUCĂTOR AUTO')}
-            </div>
+      <SheetView>
+        <h2>FOAIE DE PARCURS</h2>
+        {day && (
+          <p>
+            Rubrici zilnice pentru {day.split('-').reverse().join('.')} · Traseele, reparațiile, lichidul de
+            parbriz și totalurile sunt lunare.
+          </p>
+        )}
+        <div className="sheet-info">
+          <b>SC BELACRIS SRL</b>
+          {info('numar', 'NUMĂR ÎNMATRICULARE')}
+          <div>
+            {info('data', 'DATA EMITERII', 'date')}
+            {info('sofer', 'CONDUCĂTOR AUTO')}
           </div>
-          {tables(data).map(({ keys, headers, columns, widths, length }) => {
-            const visibleRows = indices[keys[0]] ? Math.max(...keys.map((k) => indices[k].length)) : length
-            const travel = keys[0] === 'parcurs'
-            // Rândul de rezervă există doar în editor până la prima completare.
-            const extra =
-              travel &&
-              edit &&
-              Object.values(data.parcurs[length - 1]).some((value) => String(value ?? '').trim() !== '')
-            const sum = widths.reduce((a, b) => a + b)
-            return (
-              <table key={keys.join()} className={travel ? 'routes' : ''}>
-                <colgroup>
-                  {widths.map((w, i) => (
-                    <col key={i} style={{ width: (w * 100) / sum + '%' }} />
-                  ))}
-                  {travel && <col className="km-sum" />}
-                </colgroup>
-                <thead>
-                  {headers.map((line, i) => (
-                    <tr key={i}>
-                      {line.map(([title, w, h], j) => (
-                        <th key={j} colSpan={w} rowSpan={h}>
-                          {title}
-                        </th>
-                      ))}
-                      {travel && !i && (
-                        <th className="km-sum" rowSpan={3}>
-                          TOTAL KM
-                        </th>
-                      )}
-                    </tr>
-                  ))}
-                </thead>
-                <tbody>
-                  {Array.from({ length: extra ? length + 1 : visibleRows }, (_, i) => (
-                    <tr key={i} className={i === length ? 'new-route' : undefined}>
-                      {columns.map((c) => (
-                        <td key={c.section + c.key}>{field(c, i)}</td>
-                      ))}
-                      {travel && (
-                        <td className="km-sum">
-                          <output>{totalKilometri(data.parcurs[i])}</output>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )
-          })}
         </div>
-      </div>
+        {tables(data).map(({ keys, headers, columns, widths, length }) => {
+          const visibleRows = indices[keys[0]] ? Math.max(...keys.map((k) => indices[k].length)) : length
+          const travel = keys[0] === 'parcurs'
+          // Rândul de rezervă există doar în editor până la prima completare.
+          const extra =
+            travel &&
+            edit &&
+            Object.values(data.parcurs[length - 1]).some((value) => String(value ?? '').trim() !== '')
+          const sum = widths.reduce((a, b) => a + b)
+          return (
+            <table key={keys.join()} className={travel ? 'routes' : ''}>
+              <colgroup>
+                {widths.map((w, i) => (
+                  <col key={i} style={{ width: (w * 100) / sum + '%' }} />
+                ))}
+              </colgroup>
+              <thead>
+                {headers.map((line, i) => (
+                  <tr key={i}>
+                    {line.map(([title, w, h], j) => (
+                      <th key={j} colSpan={w} rowSpan={h}>
+                        {title}
+                      </th>
+                    ))}
+                  </tr>
+                ))}
+              </thead>
+              <tbody>
+                {Array.from({ length: extra ? length + 1 : visibleRows }, (_, i) => (
+                  <tr key={i} className={i === length ? 'new-route' : undefined}>
+                    {columns.map((c) => (
+                      <td key={c.section + c.key}>
+                        {field(c, i)}
+                        {travel && c.key === 'semnatura' && totalKilometri(data.parcurs[i]) && (
+                          <output className="km-sum" aria-label="Total kilometri">
+                            {totalKilometri(data.parcurs[i])} km
+                          </output>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )
+        })}
+      </SheetView>
     </>
   )
 }

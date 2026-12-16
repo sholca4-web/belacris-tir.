@@ -16,7 +16,10 @@ const fields = {
   ulei: [date, ['schimb', 'SCHIMB ULEI'], km, ['completare', 'COMPLETARE ULEI'], ...sources],
   adblue: [date, km, ['cantitate', 'CANTITATEA'], ...sources],
   revizii: [date, km, ['aspecte', 'ASPECTE VIZATE']],
-  parbrizol: [date, ['int', 'INT'], ['ext', 'EXT']],
+  parbrizol: [
+    ['int', 'INT'],
+    ['ext', 'EXT'],
+  ],
   reparatii: [date, ['descriere', 'REPARAȚII EFECTUATE'], ['locatie', 'LOCAȚIA'], ['km', 'KILOMETRI']],
   lichid: [date, ['cantitate', 'ALIMENTARE LICHID PARBRIZ'], ...sources],
   stationari: [date, ['da', 'DA'], ['nu', 'NU'], ['locatie', 'LOCAȚIA'], ['motiv', 'MOTIVUL']],
@@ -83,13 +86,13 @@ export const grids = [
   ),
   grid(
     ['ulei', 'adblue', 'revizii', 'parbrizol'],
-    [14, 17, 13, 26, 20, 16, 15, 12, 22, 20, 18, 15, 12, 37, 15, 10, 10],
+    [14, 17, 13, 26, 20, 16, 15, 12, 22, 20, 18, 15, 12, 37, 10, 10],
     [
       [
         ['ULEI', 6],
         ['ADBLUE', 5],
         ['REVIZII', 3],
-        ['PARBRIZOL', 3],
+        ['PARBRIZOL', 2],
       ],
       ['ulei', 'adblue', 'revizii', 'parbrizol'].flatMap((k) => labels(k)),
     ],

@@ -71,12 +71,17 @@ function sheetTable(data, { columns, widths, headers, length }) {
         cantSplit: true,
         height: { value: 192, rule: 'atLeast' },
         children: columns.map(({ section, key }, j) =>
-          cell(data[section][i]?.[key] ?? '', {
-            width: columnWidths[j],
-            signature: key === 'semnatura',
-            center: true,
-            size: 12,
-          }),
+          cell(
+            section === 'parbrizol' && key === 'int' && data[section][i]?.data
+              ? [data[section][i].data, data[section][i].int].filter(Boolean).join(' · ')
+              : (data[section][i]?.[key] ?? ''),
+            {
+              width: columnWidths[j],
+              signature: key === 'semnatura',
+              center: true,
+              size: 12,
+            },
+          ),
         ),
       }),
     )
