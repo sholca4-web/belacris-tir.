@@ -178,3 +178,9 @@ export function dayIndices(rows, day) {
   })
   return matches.length ? matches : [free]
 }
+
+export function dateLabel(row, fallback = '') {
+  if (row?.liber) return 'Liber'
+  const value = String(row?.data || fallback)
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split('-').reverse().join('.') : value
+}

@@ -292,3 +292,63 @@
     zoom: 1 !important;
   }
 }
+
+.route-sheet .date-button {
+  font: 12px Arial;
+  white-space: normal;
+  height: auto;
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}
+.date-dialog {
+  width: min(360px, 94vw);
+  padding: 16px;
+  border: 0;
+  border-radius: 14px;
+  color: #15304a;
+  background: white;
+  text-align: center;
+}
+.date-dialog::backdrop {
+  background: #0b1c3659;
+}
+.date-dialog h3 {
+  margin: 0;
+}
+.date-dialog p {
+  text-transform: capitalize;
+}
+.date-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.date-grid span {
+  font-size: 13px;
+  padding: 4px 0;
+}
+.date-dialog .date-grid button {
+  padding: 10px 0;
+  background: #eef4fb;
+  color: #15304a;
+}
+.date-dialog .date-grid button:is(:hover, [aria-pressed='true']) {
+  background: #174574;
+  color: white;
+}
+.date-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 16px;
+}
+.date-actions button {
+  padding: 10px;
+}
+@media print {
+  .route-sheet .date-button,
+  .date-dialog {
+    display: none !important;
+  }
+}

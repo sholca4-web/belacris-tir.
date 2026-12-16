@@ -193,7 +193,17 @@ function App({ profil }) {
   function setCell(section, index, k, v, day) {
     updateFisa((f) => {
       const rows = [...f[section]]
-      rows[index] = { ...rows[index], ...(day && !rows[index]?.data ? { data: day } : {}), [k]: v }
+      const row = { ...rows[index] }
+      if (day && !row.data) row.data = day
+      if (k === 'data') {
+        if (v === 'Liber') {
+          row.liber = true
+        } else {
+          delete row.liber
+          row.data = v
+        }
+      } else row[k] = v
+      rows[index] = row
       if (section === 'stationari' && v && (k === 'da' || k === 'nu')) {
         rows[index][k === 'da' ? 'nu' : 'da'] = ''
       }

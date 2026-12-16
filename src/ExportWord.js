@@ -17,7 +17,7 @@ import {
 // Export DOCX from the Firestore payload. This file never writes to Firebase.
 const border = { style: BorderStyle.SINGLE, size: 4, color: '555555' }
 const borders = { top: border, bottom: border, left: border, right: border }
-import { normalize, tables } from './model'
+import { normalize, tables, dateLabel } from './model'
 const para = (text = '', opts = {}) =>
   new Paragraph({
     spacing: { before: 0, after: 0 },
@@ -72,9 +72,11 @@ function sheetTable(data, { columns, widths, headers, length }) {
         height: { value: 192, rule: 'atLeast' },
         children: columns.map(({ section, key }, j) =>
           cell(
-            section === 'parbrizol' && key === 'int' && data[section][i]?.data
-              ? [data[section][i].data, data[section][i].int].filter(Boolean).join(' · ')
-              : (data[section][i]?.[key] ?? ''),
+            key === 'data'
+              ? dateLabel(data[section][i])
+              : section === 'parbrizol' && key === 'int' && data[section][i]?.data
+                ? [data[section][i].data, data[section][i].int].filter(Boolean).join(' · ')
+                : (data[section][i]?.[key] ?? ''),
             {
               width: columnWidths[j],
               signature: key === 'semnatura',
