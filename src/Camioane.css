@@ -144,3 +144,13 @@
     padding: 18px;
   }
 }
+.fleet .switcher {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+@media (max-width: 480px) {
+  .fleet .switcher button {
+    padding: 8px;
+    font-size: 13px;
+  }
+}

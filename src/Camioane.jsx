@@ -15,12 +15,32 @@ const personalTypes = [
   'Alt document',
 ]
 const personalKey = '@personal'
+const tabs = { tractor: 'TIR', trailer: 'Remorci', personal: 'Acte personale' }
+const sharedDocuments = [
+  'Certificat de înmatriculare (talon)',
+  'Carte de identitate vehicul (CIV)',
+  'Certificat ADR',
+  'Contract de leasing sau închiriere',
+]
+const trailerTypes = [
+  'RCA',
+  'CASCO',
+  'ITP',
+  ...sharedDocuments,
+  'Certificat ATP',
+  'Revizie',
+  'Reparație',
+  'Anvelope',
+  'Alt document',
+]
 const categories = [
   'RCA',
   'CASCO',
   'ITP',
   'Rovinietă',
   'Tahograf',
+  ...sharedDocuments,
+  'Copie conformă a licenței de transport',
   'Schimb de ulei',
   'Revizie',
   'Reparație',
@@ -75,12 +95,19 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
   const [status, setStatus] = useState('Se încarcă…')
   const [ready, setReady] = useState(false)
   const [day, setDay] = useState(today)
-  const [selected, setSelected] = useState('')
+  const [selection, setSelection] = useState({})
   const [draft, setDraft] = useState(null)
   const [file, setFile] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [personal, setPersonal] = useState(false)
+  const [tab, setTab] = useState('tractor')
+  const personal = tab === 'personal'
+  const trailer = tab === 'trailer'
+  const selected = selection[tab]
+  function setSelected(id, mode = tab) {
+    setSelection((prev) => ({ ...prev, [mode]: id }))
+  }
+  const types = personal ? personalTypes : trailer ? trailerTypes : categories
   const [history, setHistory] = useState(false)
   const path = ['camioaneSofer', uid, 'registru']
   useEffect(() => {
@@ -109,14 +136,29 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
       stop()
     }
   }, [uid])
-  const trucks = rows.filter((r) => r.kind === 'camion').sort((a, b) => a.plate.localeCompare(b.plate))
+  // Existing vehicles without a subtype are tractors.
+  const vehicles = rows.filter((r) => r.kind === 'camion')
+  const trucks = vehicles
+    .filter((r) => (r.vehicleType === 'trailer') === trailer)
+    .sort((a, b) => a.plate.localeCompare(b.plate))
   const truck = personal
     ? { id: personalKey, plate: 'Acte personale' }
-    : trucks.find((t) => t.id === selected) || trucks.find((t) => t.id === plateKey(plate || '')) || trucks[0]
+    : trucks.find((t) => t.id === selected) ||
+      (!trailer && trucks.find((t) => t.id === plateKey(plate || ''))) ||
+      trucks[0]
   const entries = rows
     .filter((r) => r.kind === 'entry')
     .sort((a, b) => remaining(a, day) - remaining(b, day) || b.date.localeCompare(a.date))
   const alerts = entries.filter((r) => remaining(r, day) <= 30)
+  function scope(id) {
+    if (id === personalKey) return 'personal'
+    return vehicles.find((v) => v.id === id)?.vehicleType === 'trailer' ? 'trailer' : 'tractor'
+  }
+  function subject(id) {
+    if (id === personalKey) return tabs.personal
+    const vehicle = vehicles.find((v) => v.id === id)
+    return (vehicle?.vehicleType === 'trailer' ? 'Remorcă' : 'TIR') + ' · ' + (vehicle?.plate || id)
+  }
   const current = entries.filter((r) => r.truck === truck?.id && !!r.archived === history)
   function start(item) {
     setDraft(item)
@@ -135,9 +177,11 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
       if (draft.kind === 'camion') {
         const id = plateKey(draft.plate)
         if (!/^[A-Z0-9]{2,16}$/.test(id)) throw Error('Verifică numărul de înmatriculare.')
-        if (trucks.some((t) => t.id === id)) throw Error('Camionul este deja în listă.')
+        if (vehicles.some((t) => t.id === id))
+          throw Error('Numărul este deja înregistrat la ' + subject(id) + '.')
         batch.set(doc(db, ...path, id), {
           kind: 'camion',
+          vehicleType: tab,
           plate: draft.plate.trim().toUpperCase(),
           model: draft.model.trim(),
         })
@@ -244,7 +288,7 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
               </svg>
             </i>
             <strong>Documente și termene</strong>
-            <span>Acte personale, camioane și întreținere</span>
+            <span>Acte personale, TIR și remorci</span>
             {!!alerts.length && <b>Termene de verificat · {alerts.length}</b>}
           </button>
         </div>
@@ -255,15 +299,15 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
             className="deadline"
             key={r.id}
             onClick={() => {
-              setPersonal(r.truck === personalKey)
-              if (r.truck !== personalKey) setSelected(r.truck)
+              setTab(scope(r.truck))
+              if (r.truck !== personalKey) setSelected(r.truck, scope(r.truck))
               setHistory(false)
               start(null)
               setPage('camioane')
             }}
           >
             <span>
-              {r.truck === personalKey ? 'Acte personale' : r.truck} · <strong>{r.category}</strong>
+              {subject(r.truck)} · <strong>{r.category}</strong>
             </span>
             <span>
               {format(r.expiry)} <b className="warning">{notice(remaining(r, day))}</b>
@@ -284,17 +328,17 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
       {ready && !draft && (
         <>
           <div className="switcher" role="group" aria-label="Tipul documentelor">
-            {[false, true].map((mode) => (
+            {Object.keys(tabs).map((mode) => (
               <button
                 key={String(mode)}
-                aria-pressed={personal === mode}
+                aria-pressed={tab === mode}
                 onClick={() => {
-                  setPersonal(mode)
+                  setTab(mode)
                   setHistory(false)
                   setError('')
                 }}
               >
-                {mode ? 'Acte personale' : 'Camioane'}
+                {tabs[mode]}
               </button>
             ))}
           </div>
@@ -307,7 +351,7 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
           <div className="fleet-bar">
             {truck && !personal && (
               <label>
-                Camion
+                {trailer ? 'Remorcă / semiremorcă' : 'TIR · cap tractor'}
                 <select
                   value={truck.id}
                   onChange={(e) => {
@@ -327,9 +371,11 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
             {!personal && (
               <button
                 className="plain"
-                onClick={() => start({ kind: 'camion', plate: trucks.length ? '' : plate || '', model: '' })}
+                onClick={() =>
+                  start({ kind: 'camion', plate: trailer || trucks.length ? '' : plate || '', model: '' })
+                }
               >
-                + Adaugă camion
+                {trailer ? '+ Adaugă remorcă' : '+ Adaugă TIR'}
               </button>
             )}
             {truck && (
@@ -338,7 +384,7 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
                   start({
                     kind: 'entry',
                     truck: truck.id,
-                    category: personal ? personalTypes[0] : 'RCA',
+                    category: types[0],
                     date: day,
                     expiry: '',
                     km: '',
@@ -352,7 +398,13 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
               </button>
             )}
           </div>
-          {!truck && <p>Adaugă primul camion pentru a păstra documentele și istoricul lucrărilor.</p>}
+          {!truck && (
+            <p>
+              {trailer
+                ? 'Adaugă o remorcă sau semiremorcă. Fiecare număr are propriile documente și termene.'
+                : 'Adaugă un cap tractor pentru a păstra documentele și istoricul lucrărilor.'}
+            </p>
+          )}
           {truck && (
             <>
               <p>Avertizările apar aici și în meniu cu 30 de zile înainte de termen.</p>
@@ -369,6 +421,7 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
                 <article key={r.id}>
                   <div>
                     <strong>{r.category}</strong> · {format(r.date)}
+                    {r.documentNo && <p>Nr. document · {r.documentNo}</p>}
                     {r.expiry && (
                       <p>
                         Termen {format(r.expiry)}{' '}
@@ -395,7 +448,11 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
         <form onSubmit={save}>
           <fieldset disabled={busy}>
             <legend>
-              {vehicle ? 'Camion nou' : truck?.plate + ' · ' + (draft.id ? 'Editare' : 'Înregistrare nouă')}
+              {vehicle
+                ? trailer
+                  ? 'Remorcă nouă'
+                  : 'Cap tractor nou'
+                : subject(draft.truck) + ' · ' + (draft.id ? 'Editare' : 'Înregistrare nouă')}
             </legend>
             {vehicle ? (
               <>
@@ -422,7 +479,7 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
                 <label>
                   Categorie
                   <select value={draft.category} onChange={(e) => change('category', e.target.value)}>
-                    {(personal ? personalTypes : categories).map((c) => (
+                    {types.map((c) => (
                       <option key={c}>{c}</option>
                     ))}
                   </select>
@@ -467,6 +524,16 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
                       />
                     </label>
                   </>
+                )}
+                {!personal && (
+                  <label>
+                    Număr document (opțional)
+                    <input
+                      maxLength={80}
+                      value={draft.documentNo || ''}
+                      onChange={(e) => change('documentNo', e.target.value)}
+                    />
+                  </label>
                 )}
                 <label>
                   Denumire și observații
