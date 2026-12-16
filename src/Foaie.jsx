@@ -1,7 +1,7 @@
 import SheetView from './SheetView'
 import { useState } from 'react'
 import { dailySections, dayIndices, dateLabel } from './model'
-import { tables, totalKilometri } from './model'
+import { tables, totalKilometri, routeRows, routeHeading } from './model'
 import './FoaieModel.css'
 
 export default function Foaie({ data, edit, sign, header, month }) {
@@ -226,28 +226,61 @@ export default function Foaie({ data, edit, sign, header, month }) {
                   <tr key={i}>
                     {line.map(([title, w, h], j) => (
                       <th key={j} colSpan={w} rowSpan={h}>
-                        {title}
+                        {travel && title === 'SEMNĂTURĂ' ? (
+                          <span className="vertical-sign">{title}</span>
+                        ) : travel ? (
+                          routeHeading(title)
+                        ) : (
+                          title
+                        )}
                       </th>
                     ))}
                   </tr>
                 ))}
               </thead>
-              <tbody>
-                {Array.from({ length: extra ? length + 1 : visibleRows }, (_, i) => (
-                  <tr key={i} className={i === length ? 'new-route' : undefined}>
-                    {columns.map((c) => (
-                      <td key={c.section + c.key}>
-                        {field(c, i)}
-                        {travel && c.key === 'semnatura' && totalKilometri(data.parcurs[i]) && (
-                          <output className="km-sum" aria-label="Total kilometri">
-                            {totalKilometri(data.parcurs[i])} km
-                          </output>
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
+              {travel ? (
+                Array.from({ length: length + (extra ? 1 : 0) }, (_, i) => {
+                  const row = data.parcurs[i]
+                  const total = totalKilometri(row)
+                  return (
+                    <tbody key={i} className={i === length ? 'new-route' : undefined}>
+                      {routeRows(columns, row).map((line, n) => (
+                        <tr key={n}>
+                          {line.map((c) => (
+                            <td
+                              key={c.key}
+                              rowSpan={c.rowSpan}
+                              colSpan={c.span}
+                              className={c.span ? 'route-subtotal' : undefined}
+                            >
+                              {c.span ? (
+                                <output
+                                  aria-label={c.title + ' · traseul ' + (i + 1)}
+                                  title={total ? 'Total traseu: ' + total + ' km' : undefined}
+                                >
+                                  {c.subtotal}
+                                </output>
+                              ) : (
+                                field(c, i)
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  )
+                })
+              ) : (
+                <tbody>
+                  {Array.from({ length: visibleRows }, (_, i) => (
+                    <tr key={i}>
+                      {columns.map((c) => (
+                        <td key={c.section + c.key}>{field(c, i)}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              )}
             </table>
           )
         })}

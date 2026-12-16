@@ -352,3 +352,37 @@
     display: none !important;
   }
 }
+
+.routes .vertical-sign {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  padding: 6px 0;
+}
+.route-sheet .routes .route-subtotal {
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+.route-sheet .routes tbody {
+  break-inside: avoid;
+}
+.route-sheet .routes tbody tr:first-child {
+  break-after: avoid;
+}
+.route-sheet .routes tbody tr:last-child input {
+  text-align: center;
+}
+@media print {
+  .route-sheet .routes :is(td, th) {
+    border: 0.2mm solid black;
+  }
+  .route-sheet .routes td {
+    height: 3.85mm;
+  }
+  .route-sheet .routes th {
+    vertical-align: top;
+  }
+  .route-sheet .routes th:last-child[rowspan='3'] {
+    vertical-align: middle;
+  }
+}

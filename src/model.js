@@ -119,7 +119,8 @@ export const grids = [
     [
       [
         ...labels('parcurs', 0, 4, 3),
-        ['STAȚIA INTERMEDIARĂ', 6],
+        ['STAȚIA INTERMEDIARĂ', 3],
+        ['STAȚIA INTERMEDIARĂ', 3],
         ['SOSIRE', 3],
         ['TOTAL KM EFECTUAȚI', 4],
         ['SEMNĂTURĂ', 1, 3],
@@ -141,8 +142,26 @@ export function tables(data) {
     })
   return list.map((g) => ({ ...g, length: Math.max(...g.keys.map((k) => data[k].length)) }))
 }
-export function totalKilometri(row) {
-  const chei = ['cuUrban', 'cuExtra', 'faraUrban', 'faraExtra']
+// Both the on-screen sheet and DOCX use these two physical rows per journey.
+export function routeRows(columns, row) {
+  const full = (c) => ({ ...c, rowSpan: 2 })
+  const groups = [
+    { start: 13, title: 'Cu încărcătură' },
+    { start: 15, title: 'Fără încărcătură' },
+  ]
+  const subtotals = groups.map(({ start, title }) => ({
+    key: 'subtotal' + start,
+    title,
+    span: 2,
+    start,
+    subtotal: totalKilometri(
+      row,
+      columns.slice(start, start + 2).map((c) => c.key),
+    ),
+  }))
+  return [[...columns.slice(0, 13).map(full), ...subtotals, full(columns[17])], columns.slice(13, 17)]
+}
+export function totalKilometri(row, chei = ['cuUrban', 'cuExtra', 'faraUrban', 'faraExtra']) {
   if (chei.every((k) => String(row?.[k] ?? '').trim() === '')) return ''
   const valori = chei.map((k) => {
     const text = String(row?.[k] ?? '')
@@ -183,4 +202,8 @@ export function dateLabel(row, fallback = '') {
   if (row?.liber) return 'Liber'
   const value = String(row?.data || fallback)
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split('-').reverse().join('.') : value
+}
+
+export function routeHeading(title) {
+  return title.replace('EXTRAURBAN', 'EXTRA\u200bURBAN').replace('LOCALITATEA', 'LOCALI\u200bTATEA')
 }
