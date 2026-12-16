@@ -1,0 +1,20 @@
+    match /camioaneSofer/{uid}/registru/{item} {
+      function titular() {
+        return request.auth != null && request.auth.uid == uid
+          && get(/databases/$(database)/documents/users/$(uid)).data.active == true
+          && get(/databases/$(database)/documents/users/$(uid)).data.role == 'sofer';
+      }
+      allow read: if titular();
+      allow create, update: if titular()
+        && request.resource.data.kind in ['camion', 'entry']
+        && (request.resource.data.kind == 'camion'
+          ? request.resource.data.plate is string
+          : request.resource.data.truck is string);
+      match /fisier/{part} {
+        allow get, delete: if titular();
+        allow create, update: if titular() && part.matches('[0-7]')
+          && request.resource.data.keys().hasOnly(['bytes'])
+          && request.resource.data.bytes is bytes
+          && request.resource.data.bytes.size() <= 700000;
+      }
+    }

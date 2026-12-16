@@ -1,3 +1,4 @@
+import Camioane from './Camioane'
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import './FoaieModel.css'
@@ -67,17 +68,7 @@ function SignModal({ onSave, onClose }) {
   )
 }
 function App({ profil }) {
-  const [page, setPage] = useState(profil?.role === 'admin' ? 'admin' : 'sofer')
-  const esteAdmin = profil?.role === 'admin'
-
-  function schimbaPagina(destinatie) {
-    if (destinatie === 'admin' && !esteAdmin) {
-      return
-    }
-
-    setPage(destinatie)
-  }
-
+  const [page, setPage] = useState('acasa')
   const [month, setMonth] = useState(() => {
     const d = new Date()
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
@@ -217,22 +208,17 @@ function App({ profil }) {
     <div className="application">
       <header className="topbar">
         <strong>BELACRIS SRL</strong>
-        <span>Gestionare foi de parcurs</span>
+        <span>Panou șofer</span>
       </header>
-      {page === 'acasa' ? (
-        <main className="home">
-          <h2>Bine ai venit!</h2>
-          <p>Alege modul de utilizare</p>
-          <button onClick={() => setPage('sofer')}>🚛 Panou șofer</button>
-          <button onClick={() => setPage('admin')}>🖥️ Panou administrator</button>
-          <p className="muted">Conturile sunt în Firebase; folosește date fictive la testare.</p>
-        </main>
-      ) : page === 'admin' ? (
-        <main className="home">
-          <h2>Panou administrator</h2>
-          <p>Va afișa foile sincronizate după configurarea conturilor și a bazei de date.</p>
-          <button onClick={() => setPage('acasa')}>Înapoi</button>
-        </main>
+      {page !== 'sofer' ? (
+        <Camioane
+          key={uid}
+          uid={uid}
+          profile={profil}
+          plate={fisa.numar}
+          open={page === 'camioane'}
+          setPage={setPage}
+        />
       ) : (
         <>
           <div className="toolbar">

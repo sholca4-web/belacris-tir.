@@ -1,0 +1,428 @@
+import { useEffect, useState } from 'react'
+import { collection, doc, onSnapshot, writeBatch, getDoc, Bytes } from 'firebase/firestore'
+import { db } from './firebase'
+import './Camioane.css'
+
+const categories = [
+  'RCA',
+  'CASCO',
+  'ITP',
+  'Rovinietă',
+  'Tahograf',
+  'Schimb de ulei',
+  'Revizie',
+  'Reparație',
+  'Anvelope',
+  'Alt document',
+]
+const chunkSize = 700000
+const today = () => {
+  const now = new Date()
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+}
+const format = (date) => date?.split('-').reverse().join('.')
+function remaining(item, day) {
+  return item.expiry && !item.archived
+    ? Math.round((Date.parse(item.expiry) - Date.parse(day)) / 86400000)
+    : Infinity
+}
+function notice(days) {
+  if (days < 0) return 'Termen depășit'
+  if (days === 0) return 'Termen azi'
+  if (days === 1) return 'Mâine'
+  return 'În ' + days + ' zile'
+}
+const plateKey = (value) => value.toUpperCase().replace(/[\s-]/g, '')
+function Icon({ truck }) {
+  return (
+    <svg
+      width="36"
+      height="36"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {truck ? (
+        <>
+          <path d="M5 17H2V5h13v12H9m6-9h4l3 5v4h-1m-6-4h7m-7 4h2" />
+          <circle cx="7" cy="17" r="2" />
+          <circle cx="19" cy="17" r="2" />
+        </>
+      ) : (
+        <path d="M5 2h10l4 4v16H5z M14 2v5h5 M8 11h8 M8 15h8 M8 19h5" />
+      )}
+    </svg>
+  )
+}
+
+export default function Camioane({ uid, profile, plate, open, setPage }) {
+  const [rows, setRows] = useState([])
+  const [status, setStatus] = useState('Se încarcă…')
+  const [ready, setReady] = useState(false)
+  const [day, setDay] = useState(today)
+  const [selected, setSelected] = useState('')
+  const [draft, setDraft] = useState(null)
+  const [file, setFile] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [history, setHistory] = useState(false)
+  const path = ['camioaneSofer', uid, 'registru']
+  useEffect(() => {
+    const timer = setInterval(() => setDay(today()), 60000)
+    const stop = onSnapshot(
+      collection(db, 'camioaneSofer', uid, 'registru'),
+      { includeMetadataChanges: true },
+      (snap) => {
+        setRows(snap.docs.map((d) => ({ ...d.data(), id: d.id })))
+        setReady(true)
+        setStatus(
+          snap.metadata.hasPendingWrites
+            ? 'Se sincronizează…'
+            : snap.metadata.fromCache
+              ? 'Date locale · conexiune neconfirmată'
+              : '',
+        )
+      },
+      () => {
+        setReady(false)
+        setStatus('Nu se poate accesa registrul de camioane. Verifică accesul Firebase.')
+      },
+    )
+    return () => {
+      clearInterval(timer)
+      stop()
+    }
+  }, [uid])
+  const trucks = rows.filter((r) => r.kind === 'camion').sort((a, b) => a.plate.localeCompare(b.plate))
+  const truck =
+    trucks.find((t) => t.id === selected) || trucks.find((t) => t.id === plateKey(plate || '')) || trucks[0]
+  const entries = rows
+    .filter((r) => r.kind === 'entry')
+    .sort((a, b) => remaining(a, day) - remaining(b, day) || b.date.localeCompare(a.date))
+  const alerts = entries.filter((r) => remaining(r, day) <= 30)
+  const current = entries.filter((r) => r.truck === truck?.id && !!r.archived === history)
+  function start(item) {
+    setDraft(item)
+    setFile(null)
+    setError('')
+  }
+  function change(key, value) {
+    setDraft({ ...draft, [key]: value })
+  }
+  async function save(e) {
+    e.preventDefault()
+    setError('')
+    setBusy(true)
+    try {
+      const batch = writeBatch(db)
+      if (draft.kind === 'camion') {
+        const id = plateKey(draft.plate)
+        if (!/^[A-Z0-9]{2,16}$/.test(id)) throw Error('Verifică numărul de înmatriculare.')
+        if (trucks.some((t) => t.id === id)) throw Error('Camionul este deja în listă.')
+        batch.set(doc(db, ...path, id), {
+          kind: 'camion',
+          plate: draft.plate.trim().toUpperCase(),
+          model: draft.model.trim(),
+        })
+        await batch.commit()
+        setSelected(id)
+      } else {
+        if (draft.expiry && draft.expiry < draft.date)
+          throw Error('Termenul nu poate fi anterior datei înregistrării.')
+        if (draft.category === 'Alt document' && !draft.notes.trim())
+          throw Error('Scrie denumirea documentului.')
+        const ref = draft.id ? doc(db, ...path, draft.id) : doc(collection(db, ...path))
+        const item = { ...draft }
+        delete item.id
+        if (file) {
+          if (
+            !['application/pdf', 'image/jpeg', 'image/png'].includes(file.type) ||
+            !file.size ||
+            file.size > 5 * 1024 * 1024
+          )
+            throw Error('Alege un PDF, JPG sau PNG de maximum 5 MB.')
+          const bytes = new Uint8Array(await file.arrayBuffer())
+          const count = Math.ceil(bytes.length / chunkSize)
+          for (let i = 0; i < count; i++)
+            batch.set(doc(ref, 'fisier', String(i)), {
+              bytes: Bytes.fromUint8Array(bytes.slice(i * chunkSize, (i + 1) * chunkSize)),
+            })
+          for (let i = count; i < (item.file?.count || 0); i++) batch.delete(doc(ref, 'fisier', String(i)))
+          item.file = { name: file.name, type: file.type, count }
+        }
+        batch.set(ref, item)
+        await batch.commit()
+        setHistory(!!item.archived)
+      }
+      setDraft(null)
+    } catch (err) {
+      setError(err.code ? 'Salvarea a eșuat. Verifică accesul și conexiunea.' : err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function download(item) {
+    setError('')
+    try {
+      const chunks = await Promise.all(
+        Array.from({ length: item.file.count }, (_, i) =>
+          getDoc(doc(db, ...path, item.id, 'fisier', String(i))),
+        ),
+      )
+      const blob = new Blob(
+        chunks.map((s) => s.data().bytes.toUint8Array()),
+        { type: item.file.type },
+      )
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(blob)
+      link.download = item.file.name
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+    } catch {
+      setError('Fișierul nu a putut fi descărcat. Verifică conexiunea.')
+    }
+  }
+  if (!open)
+    return (
+      <main className="fleet menu">
+        <h2>Bine ai venit{profile.name ? ', ' + profile.name : ''}!</h2>
+        <p>Ce vrei să deschizi?</p>
+        <div className="choices">
+          <button onClick={() => setPage('sofer')}>
+            <Icon />
+            <strong>Foaie de parcurs</strong>
+            <span>Trasee, alimentări și kilometri</span>
+          </button>
+          <button onClick={() => setPage('camioane')}>
+            <Icon truck />
+            <strong>Gestionare camion</strong>
+            <span>Documente, termene și întreținere</span>
+            {!!alerts.length && <b>Termene de verificat · {alerts.length}</b>}
+          </button>
+        </div>
+        {alerts.map((r) => (
+          <p className="warning" key={r.id}>
+            {r.truck} · {r.category} · {format(r.expiry)} · {notice(remaining(r, day))}
+          </p>
+        ))}
+        {status && <p>{status}</p>}
+      </main>
+    )
+  const vehicle = draft?.kind === 'camion'
+  return (
+    <main className="fleet">
+      <button className="plain" disabled={busy} onClick={() => setPage('acasa')}>
+        ← Meniu
+      </button>
+      <h2>Gestionare camion</h2>
+      {status && <p role="status">{status}</p>}
+      {ready && !draft && (
+        <>
+          <div className="fleet-bar">
+            {truck && (
+              <label>
+                Camion
+                <select
+                  value={truck.id}
+                  onChange={(e) => {
+                    setSelected(e.target.value)
+                    setHistory(false)
+                    setError('')
+                  }}
+                >
+                  {trucks.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.plate} {t.model}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <button
+              className="plain"
+              onClick={() => start({ kind: 'camion', plate: trucks.length ? '' : plate || '', model: '' })}
+            >
+              + Adaugă camion
+            </button>
+            {truck && (
+              <button
+                onClick={() =>
+                  start({
+                    kind: 'entry',
+                    truck: truck.id,
+                    category: 'RCA',
+                    date: day,
+                    expiry: '',
+                    km: '',
+                    nextKm: '',
+                    notes: '',
+                    archived: false,
+                  })
+                }
+              >
+                + Înregistrare nouă
+              </button>
+            )}
+          </div>
+          {!truck && <p>Adaugă primul camion pentru a păstra documentele și istoricul lucrărilor.</p>}
+          {truck && (
+            <>
+              <p>Avertizările apar aici și în meniu cu 30 de zile înainte de termen.</p>
+              <div className="fleet-bar">
+                <h3>
+                  {history ? 'Arhivă' : 'Registru'} · {truck.plate}
+                </h3>
+                <button className="plain" onClick={() => setHistory(!history)}>
+                  {history ? 'Înapoi la registru' : 'Vezi arhiva'}
+                </button>
+              </div>
+              {!current.length && <p>Nu există înregistrări în această listă.</p>}
+              {current.map((r) => (
+                <article key={r.id}>
+                  <div>
+                    <strong>{r.category}</strong> · {format(r.date)}
+                    {r.expiry && (
+                      <p>
+                        Termen {format(r.expiry)}{' '}
+                        {remaining(r, day) <= 30 && <b className="warning">{notice(remaining(r, day))}</b>}
+                      </p>
+                    )}
+                    {r.km && <p>Kilometraj {r.km} km</p>}
+                    {r.nextKm && <p>Următoarea intervenție la {r.nextKm} km</p>}
+                    <p className="notes">{r.notes}</p>
+                    {r.file && (
+                      <button className="plain" onClick={() => download(r)}>
+                        Descarcă · {r.file.name}
+                      </button>
+                    )}
+                  </div>
+                  <button onClick={() => start(r)}>Editează</button>
+                </article>
+              ))}
+            </>
+          )}
+        </>
+      )}
+      {draft && (
+        <form onSubmit={save}>
+          <fieldset disabled={busy}>
+            <legend>
+              {vehicle ? 'Camion nou' : truck?.plate + ' · ' + (draft.id ? 'Editare' : 'Înregistrare nouă')}
+            </legend>
+            {vehicle ? (
+              <>
+                <label>
+                  Număr de înmatriculare
+                  <input
+                    required
+                    maxLength={20}
+                    value={draft.plate}
+                    onChange={(e) => change('plate', e.target.value)}
+                  />
+                </label>
+                <label>
+                  Marcă și model
+                  <input
+                    maxLength={90}
+                    value={draft.model}
+                    onChange={(e) => change('model', e.target.value)}
+                  />
+                </label>
+              </>
+            ) : (
+              <>
+                <label>
+                  Categorie
+                  <select value={draft.category} onChange={(e) => change('category', e.target.value)}>
+                    {categories.map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Data documentului sau a lucrării
+                  <input
+                    required
+                    type="date"
+                    value={draft.date}
+                    onChange={(e) => change('date', e.target.value)}
+                  />
+                </label>
+                <label>
+                  Expirare sau următorul termen
+                  <input
+                    type="date"
+                    required={categories.slice(0, 5).includes(draft.category)}
+                    min={draft.date}
+                    value={draft.expiry}
+                    onChange={(e) => change('expiry', e.target.value)}
+                  />
+                </label>
+                <label>
+                  Kilometraj (km)
+                  <input
+                    type="number"
+                    min="0"
+                    value={draft.km}
+                    onChange={(e) => change('km', e.target.value)}
+                  />
+                </label>
+                <label>
+                  Următoarea intervenție (km)
+                  <input
+                    type="number"
+                    min={draft.km || 0}
+                    value={draft.nextKm}
+                    onChange={(e) => change('nextKm', e.target.value)}
+                  />
+                </label>
+                <label>
+                  Denumire și observații
+                  <textarea
+                    maxLength={3000}
+                    rows={3}
+                    value={draft.notes}
+                    onChange={(e) => change('notes', e.target.value)}
+                  />
+                </label>
+                <label>
+                  {draft.file ? 'Înlocuiește ' + draft.file.name : 'Atașează document'} · PDF, JPG, PNG,
+                  maximum 5 MB
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,application/pdf"
+                    onChange={(e) => setFile(e.target.files[0])}
+                  />
+                </label>
+                {draft.id && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={draft.archived}
+                      onChange={(e) => change('archived', e.target.checked)}
+                    />{' '}
+                    Arhivat · fără avertizări
+                  </label>
+                )}
+              </>
+            )}
+            <div className="fleet-bar">
+              <button>{busy ? 'Se salvează…' : 'Salvează'}</button>
+              <button type="button" className="plain" onClick={() => start(null)}>
+                Anulează
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      )}
+      {error && (
+        <p role="alert" className="warning">
+          {error}
+        </p>
+      )}
+    </main>
+  )
+}
