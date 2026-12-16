@@ -12,7 +12,7 @@ export default function Foaie({ data, edit, sign, header }) {
     )
   }
   function field({ section, key, title }, i) {
-    const row = data[section][i]
+    const row = data[section][i] ?? (section === 'parcurs' && edit ? {} : null)
     if (!row) return null
     const value = row[key] ?? ''
     const label = section + ' ' + (i + 1) + ' ' + title
@@ -58,6 +58,10 @@ export default function Foaie({ data, edit, sign, header }) {
         </div>
         {tables(data).map(({ keys, headers, columns, widths, length }) => {
           const travel = keys[0] === 'parcurs'
+          // Rândul de rezervă există doar în editor până la prima completare.
+          const extra = travel && edit && Object.values(data.parcurs[length - 1]).some(
+            (value) => String(value ?? '').trim() !== '',
+          )
           const sum = widths.reduce((a, b) => a + b)
           return (
             <table key={keys.join()} className={travel ? 'routes' : ''}>
@@ -84,8 +88,8 @@ export default function Foaie({ data, edit, sign, header }) {
                 ))}
               </thead>
               <tbody>
-                {Array.from({ length }, (_, i) => (
-                  <tr key={i}>
+                {Array.from({ length: extra ? length + 1 : length }, (_, i) => (
+                  <tr key={i} className={i === length ? 'new-route' : undefined}>
                     {columns.map((c) => (
                       <td key={c.section + c.key}>{field(c, i)}</td>
                     ))}
