@@ -190,18 +190,18 @@ function App({ profil }) {
   function setHeader(k, v) {
     updateFisa((f) => ({ ...f, [k]: v }))
   }
-  function setCell(section, index, k, v) {
+  function setCell(section, index, k, v, day) {
     updateFisa((f) => {
       const rows = [...f[section]]
-      rows[index] = { ...rows[index], [k]: v }
+      rows[index] = { ...rows[index], ...(day && !rows[index]?.data ? { data: day } : {}), [k]: v }
       if (section === 'stationari' && v && (k === 'da' || k === 'nu')) {
         rows[index][k === 'da' ? 'nu' : 'da'] = ''
       }
       return { ...f, [section]: rows }
     })
   }
-  function sign(section, index) {
-    setSignatureTarget({ section, index })
+  function sign(section, index, day) {
+    setSignatureTarget({ section, index, day })
   }
   return (
     <div className="application">
@@ -233,14 +233,14 @@ function App({ profil }) {
             <span>{status}</span>
             <button onClick={() => window.print()}>Tipărește</button>
           </div>
-          <Foaie data={fisa} edit={setCell} header={setHeader} sign={sign} />
+          <Foaie key={month} month={month} data={fisa} edit={setCell} header={setHeader} sign={sign} />
         </>
       )}
       {signatureTarget && (
         <SignModal
           onClose={() => setSignatureTarget(null)}
           onSave={(data) => {
-            setCell(signatureTarget.section, signatureTarget.index, 'semnatura', data)
+            setCell(signatureTarget.section, signatureTarget.index, 'semnatura', data, signatureTarget.day)
             setSignatureTarget(null)
           }}
         />

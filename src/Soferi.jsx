@@ -126,7 +126,7 @@ export default function Soferi() {
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button onClick={() => window.print()}>Tipărește</button>
               <button disabled={exporting} onClick={() => downloadWord(selected)}>
-                {exporting ? 'Se pregătește...' : 'Descarcă Word'}
+                {exporting ? 'Se pregătește...' : 'Word · luna întreagă'}
               </button>
               <button onClick={() => setSelectedId(null)}>Închide</button>
             </div>
@@ -136,7 +136,7 @@ export default function Soferi() {
               {exportError}
             </p>
           )}
-          <Foaie data={normalize(selected.continut)} />
+          <Foaie key={selected.id} month={selected.luna} data={normalize(selected.continut)} />
         </section>
       )}
     </main>

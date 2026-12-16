@@ -16,10 +16,7 @@ const fields = {
   ulei: [date, ['schimb', 'SCHIMB ULEI'], km, ['completare', 'COMPLETARE ULEI'], ...sources],
   adblue: [date, km, ['cantitate', 'CANTITATEA'], ...sources],
   revizii: [date, km, ['aspecte', 'ASPECTE VIZATE']],
-  parbrizol: [
-    ['int', 'INT'],
-    ['ext', 'EXT'],
-  ],
+  parbrizol: [date, ['int', 'INT'], ['ext', 'EXT']],
   reparatii: [date, ['descriere', 'REPARAȚII EFECTUATE'], ['locatie', 'LOCAȚIA'], ['km', 'KILOMETRI']],
   lichid: [date, ['cantitate', 'ALIMENTARE LICHID PARBRIZ'], ...sources],
   stationari: [date, ['da', 'DA'], ['nu', 'NU'], ['locatie', 'LOCAȚIA'], ['motiv', 'MOTIVUL']],
@@ -86,13 +83,13 @@ export const grids = [
   ),
   grid(
     ['ulei', 'adblue', 'revizii', 'parbrizol'],
-    [14, 17, 13, 26, 20, 16, 15, 12, 22, 20, 18, 15, 12, 37, 10, 10],
+    [14, 17, 13, 26, 20, 16, 15, 12, 22, 20, 18, 15, 12, 37, 15, 10, 10],
     [
       [
         ['ULEI', 6],
         ['ADBLUE', 5],
         ['REVIZII', 3],
-        ['PARBRIZOL', 2],
+        ['PARBRIZOL', 3],
       ],
       ['ulei', 'adblue', 'revizii', 'parbrizol'].flatMap((k) => labels(k)),
     ],
@@ -154,4 +151,27 @@ export function totalKilometri(row) {
   })
   if (valori.some((n) => !Number.isFinite(n))) return 'Verifica datele'
   return String(Math.round(valori.reduce((a, b) => a + b, 0) * 100) / 100)
+}
+
+export const dailySections = ['stare', 'alimentari', 'ulei', 'adblue', 'revizii', 'parbrizol', 'stationari']
+
+// Preserve source indices even when the daily entries are out of chronological order.
+export function dayIndices(rows, day) {
+  const [year, month, date] = day.split('-')
+  const matches = []
+  let free = rows.length
+  rows.forEach((row, i) => {
+    const raw = String(row.data ?? '').trim()
+    const parts = raw.match(/^(\d{1,2})(?:[./-](\d{1,2})(?:[./-](\d{2}|\d{4}))?)?\.?$/)
+    if (
+      raw === day ||
+      (parts &&
+        +parts[1] === +date &&
+        (!parts[2] || +parts[2] === +month) &&
+        (!parts[3] || parts[3] === year || parts[3] === year.slice(2)))
+    )
+      matches.push(i)
+    if (free === rows.length && Object.values(row).every((v) => String(v ?? '').trim() === '')) free = i
+  })
+  return matches.length ? matches : [free]
 }
