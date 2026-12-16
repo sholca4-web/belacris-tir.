@@ -1,69 +1,601 @@
-/* Stil nou pentru meniuri si administrator.
-   Formularele de parcurs, tabelele si documentul Word NU sunt modificate. */
+:root {
+  --ink: #102e41;
+  --sea: #006b62;
+  --mint: #38dfbd;
+  --line: #d6e2e8;
+  --muted: #526c7c;
+  --base: #eff4f6;
+  --font: Inter, 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--font);
+  color: var(--ink);
+  background: var(--base);
+}
+body,
+.application,
+.fleet,
+.beacris-admin {
+  font-family: var(--font);
+  color: var(--ink);
+}
+body,
 .application {
-  background: #eff4f9;
-  color: #172e46;
+  background: var(--base);
 }
-.application .topbar {
-  background: linear-gradient(115deg, #09233c 0%, #163d63 70%, #1b4f7a 100%);
-  color: #fff;
-  padding: 20px 24px;
-  box-shadow: 0 7px 24px rgba(7, 37, 67, .12);
+.application {
+  min-height: calc(100dvh - 72px);
 }
-.application .topbar strong {
-  font: 800 clamp(21px, 3vw, 27px) 'Segoe UI', Arial, sans-serif;
-  letter-spacing: -.025em;
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
 }
-.application .topbar span {
-  font: 12px 'Segoe UI', Arial, sans-serif;
-  opacity: .79;
+button {
+  transition:
+    background 0.16s,
+    box-shadow 0.16s;
 }
-.application .toolbar {
-  background: #fff;
-  border-bottom: 1px solid #e0e8f2;
-  box-shadow: 0 3px 12px rgba(20, 57, 93, .05);
-  padding: 13px 20px;
-  gap: 13px;
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 3px solid #289eae;
+  outline-offset: 2px;
 }
-.application .toolbar button,
-.application .home button {
-  border-radius: 10px;
-  background: #245f9b;
+.belacris-session__bar {
+  background: #0b283c;
+  padding: 15px clamp(14px, 5vw, 86px);
   color: white;
-  box-shadow: 0 4px 10px rgba(25, 82, 143, .13);
+  min-height: 72px;
+  font-family: var(--font);
+  gap: 18px;
+  border: 0;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  font-size: 19px;
+  font-weight: 850;
+  letter-spacing: -0.7px;
+  gap: 5px;
+  margin-right: auto;
+}
+.brand img {
+  width: 36px;
+  margin-right: 6px;
+}
+.brand span,
+.belacris-session__bar .belacris-session__role {
+  color: var(--mint);
+}
+.belacris-session__bar .belacris-session__role {
+  background: #173d49;
+  border-color: #23515a;
+}
+.belacris-session__logout {
+  border: 1px solid #486071;
+  background: transparent;
+}
+.belacris-session__logout:hover {
+  background: #224456;
+}
+.belacris-login {
+  background: #0b2137 url('/login-bg.jpg') no-repeat 8% center;
+  background-size: min(49vw, 720px);
+  padding-right: 10vw;
+}
+.belacris-login__accent {
+  background: linear-gradient(125deg, #006a760d, transparent 58%, #01746666);
+}
+.belacris-login__card {
+  background: white;
+  border: 0;
+  border-top: 5px solid var(--mint);
+  border-radius: 18px;
+  box-shadow: 0 28px 60px #03172755;
+}
+.belacris-login__pill {
+  color: var(--sea);
+  background: #e2f8f2;
+  border: none;
+}
+.belacris-login__pill-dot,
+.belacris-login__submit,
+.belacris-session
+  button:not(
+    .route-sheet button,
+    .belacris-session__logout,
+    .plain,
+    .choices button,
+    .sheet-tools button,
+    .switcher button,
+    .deadline,
+    .date-dialog button
+  ) {
+  background: var(--sea);
+}
+.belacris-login h1 span,
+.belacris-login__show-password {
+  color: var(--sea);
+}
+.belacris-login__submit:hover {
+  background: #005750;
+}
+.fleet,
+.beacris-admin {
+  width: min(1160px, 93%);
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: clamp(22px, 4vw, 56px) 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.fleet:not(.menu) {
+  max-width: 900px;
+}
+.fleet.menu {
+  text-align: left;
+  max-width: 960px;
+}
+.fleet h2,
+.admin-head h2 {
+  margin: 8px 0;
+  font-size: clamp(26px, 3vw, 38px);
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+}
+.fleet.menu > p:first-of-type {
+  color: var(--muted);
+  text-transform: capitalize;
+}
+.fleet .choices {
+  gap: 22px;
+}
+.fleet .choices button {
+  position: relative;
+  overflow: hidden;
+  padding: 32px;
+  min-height: 225px;
+  background: linear-gradient(125deg, #102d43, #174d70);
+  box-shadow: 0 10px 24px #172f4414;
+}
+.fleet .choices button + button {
+  background: linear-gradient(125deg, #064942, #087a70);
+}
+.fleet .choices button:before {
+  content: '';
+  position: absolute;
+  right: -110px;
+  bottom: -195px;
+  width: 300px;
+  height: 340px;
+  transform: rotate(30deg);
+  border: 1px solid #ffffff27;
+  border-radius: 48%;
+  box-shadow:
+    0 0 0 20px #ffffff08,
+    0 0 0 45px #ffffff08,
+    0 0 0 78px #ffffff06;
+}
+.choices i {
+  position: absolute;
+  right: 26px;
+  top: 24px;
+  font: 26px var(--font);
+  color: #aff7ea;
+}
+.choices svg {
+  color: #8bf3dc;
+}
+.fleet .choices strong {
+  font-size: clamp(20px, 2vw, 26px);
+  margin-top: 24px;
+  letter-spacing: -0.025em;
+}
+.choices span {
+  opacity: 0.9;
+}
+.fleet .deadline,
+.fleet article,
+.fleet form,
+.register,
+.metrics > div,
+.beacris-admin .beacris-admin-preview {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 4px 14px #153d5106;
+  padding: clamp(14px, 2vw, 24px);
+}
+.fleet .deadline {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  color: var(--ink);
+  text-align: left;
+}
+.fleet .deadline:hover {
+  border-color: var(--sea);
+}
+.fleet .warning {
+  display: inline-block;
+  font-size: 12px;
+  margin: 0 0 0 6px;
+}
+.fleet .plain {
+  background: #deebee;
+  color: #153e52;
+}
+.fleet .plain:hover {
+  background: #c9e2e6;
+}
+.switcher {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: #dfe9ed;
+  border-radius: 12px;
+}
+.fleet .switcher {
+  margin: 16px 0;
+}
+.switcher button,
+.beacris-admin .switcher button {
+  background: transparent;
+  color: #365266;
+  font-weight: 650;
+  min-height: 38px;
+  padding: 9px 14px;
+}
+.switcher button[aria-pressed='true'] {
+  background: white;
+  color: var(--sea);
+  box-shadow: 0 2px 6px #19344a15;
+}
+.admin-head,
+.filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.admin-head small {
+  letter-spacing: 0.16em;
+  color: var(--sea);
+  font-weight: 750;
+  font-size: 11px;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin: 24px 0;
+}
+.metrics > div {
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.metrics strong {
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  letter-spacing: -0.04em;
+}
+.metrics > div:last-child {
+  background: #10384a;
+  color: #d4eeee;
+}
+.metrics > div:last-child strong {
+  color: #65eed2;
+}
+.filters {
+  justify-content: flex-start;
+  margin-bottom: 20px;
+}
+.filters input,
+.filters select,
+.application .toolbar input,
+.day-picker select {
+  border: 1px solid #bed2db;
+  border-radius: 9px;
+  padding: 10px 12px;
+  color: var(--ink);
+  background: white;
+  min-width: 0;
+  font-size: 15px;
+}
+.filters input {
+  flex: 1;
+}
+.beacris-admin-tablewrap {
+  max-height: 58vh;
+}
+.beacris-admin-table th,
+.beacris-admin-table td {
+  padding: 14px 12px;
+  border-color: #e4ebee;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.beacris-admin-table th {
+  position: sticky;
+  top: 0;
+  background: #f0f5f7;
+  color: #496779;
+  font-size: 12px;
+  letter-spacing: 0.025em;
+}
+.beacris-admin-table tbody tr:hover {
+  background: #f3fbfa;
+}
+.beacris-admin-table td:last-child,
+.beacris-admin-table th:last-child {
+  text-align: right;
+}
+.plate,
+.active-status,
+.idle-status {
+  background: #e9f1f5;
+  padding: 4px 9px;
+  border-radius: 7px;
+  font-size: 13px;
   font-weight: 650;
 }
-.application .toolbar button:hover,
-.application .home button:hover { background: #1a4e82; }
-.application .toolbar input[type="month"] { border: 1px solid #d8e3ef; padding: 7px 9px; border-radius: 9px; background: #f7fafe; color: #102d49; }
-.application .home {
-  border-radius: 20px;
-  box-shadow: 0 14px 35px rgba(12, 39, 69, .11);
-  border: 1px solid #e6edf5;
+.active-status {
+  background: #dff7ee;
+  color: var(--sea);
 }
-.application .scroll-paper { background: #eef3f8; }
-/* NU atingem .paper, .journey, .small-table sau .belacris-model-* */
-.beacris-admin {
-  border-radius: 20px;
-  border: 1px solid #e0e9f3;
-  box-shadow: 0 10px 34px rgba(14, 45, 79, .08);
-  background: #fff;
-  font-family: 'Segoe UI', Arial, sans-serif;
+.idle-status {
+  color: #865213;
+  background: #fff2d6;
 }
-.beacris-admin > h2 { margin-top: 3px; color: #0e3150; font-size: clamp(23px, 3vw, 28px); letter-spacing: -.03em; }
-.beacris-admin > h3 { color: #1a3c5b; font-size: 17px; }
-.beacris-admin .beacris-admin-tablewrap { border: 1px solid #e5ecf5; border-radius: 12px; }
-.beacris-admin .beacris-admin-table th { background: #f0f6fc; color: #244869; font-weight: 700; }
-.beacris-admin .beacris-admin-table th,
-.beacris-admin .beacris-admin-table td { border-bottom: 1px solid #e8edf4; padding: 13px 14px; }
-.beacris-admin .beacris-admin-table tbody tr:hover { background: #f8fbff; }
-.beacris-admin button { border-radius: 9px; background: #245f9b; color: #fff; }
-.beacris-admin button:hover { background: #194b7c; }
-.beacris-admin .beacris-admin-preview { border: 1px solid #e0e9f3; border-radius: 14px; background: #f7fafd; }
-.beacris-admin .beacris-admin-preview-head { padding-bottom: 10px; }
-/* Nicio regula aici pentru .beacris-document-page sau tabelele foii. */
-@media (max-width: 700px) {
-  .application .toolbar { padding: 10px 12px; }
-  .application .topbar { padding: 16px 12px; }
-  .beacris-admin { border-radius: 12px; }
+.beacris-admin:has(.beacris-admin-preview) {
+  max-width: none;
+  width: 97%;
+  padding: 12px 0;
+}
+.beacris-admin .beacris-admin-preview {
+  margin: 0;
+  padding: 12px;
+}
+.beacris-admin-preview-head {
+  padding: 10px;
+}
+.application .toolbar,
+.day-picker,
+.sheet-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  align-items: center;
+  background: white;
+  border-bottom: 1px solid var(--line);
+  padding: 11px 18px;
+  font-size: 14px;
+}
+.application .toolbar > span {
+  color: #476676;
+}
+.application .toolbar button:last-child {
+  margin-left: auto;
+}
+.sheet-tools button.expand-button {
+  margin-left: auto;
+}
+.application .overlay {
+  z-index: 2000;
+}
+@media screen {
+  .sheet-scroll {
+    background: #dfe9ed;
+    padding: 0 16px 16px;
+    scroll-padding-top: 120px;
+  }
+  .route-sheet {
+    font-family: var(--font);
+    border-radius: 8px;
+    box-shadow: 0 6px 20px #18364812;
+  }
+  .route-sheet table {
+    border-collapse: separate;
+    border-spacing: 0;
+    border-top: 1px solid #adbfca;
+    border-left: 1px solid #adbfca;
+  }
+  .route-sheet :is(th, td) {
+    border: 0;
+    border-right: 1px solid #adbfca;
+    border-bottom: 1px solid #adbfca;
+  }
+  .route-sheet thead {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    box-shadow: 0 3px 4px #0e29331f;
+  }
+  .route-sheet th {
+    font-size: 11px;
+    padding: 6px 3px;
+    background: #dfedf2;
+    color: #183d53;
+  }
+  .route-sheet thead tr:first-child th {
+    background: #153e54;
+    color: #fff;
+  }
+  .route-sheet tbody tr:hover td,
+  .route-sheet tbody tr:focus-within td,
+  .routes tbody:is(:hover, :focus-within) td {
+    background: #e9f6f5;
+  }
+  .route-sheet td:is(:focus-within, :hover) {
+    background: #cdf6ed !important;
+    box-shadow: inset 0 0 0 2px #048675;
+  }
+  .route-sheet td :is(input, textarea, button) {
+    background: transparent;
+  }
+  .route-sheet td :is(input, textarea, button):focus {
+    outline: none;
+  }
+  .sheet-frame.expanded {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: white;
+    display: flex;
+    flex-direction: column;
+  }
+  .expanded .sheet-scroll {
+    min-height: 0;
+    max-height: none;
+    flex: 1;
+  }
+  body:has(.expanded) {
+    overflow: hidden;
+  }
+}
+@media (max-width: 850px) {
+  .belacris-login {
+    padding: 24px;
+    justify-content: center;
+    background-size: 0;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .belacris-session__bar {
+    gap: 8px 12px;
+  }
+  .belacris-session__identity {
+    order: 3;
+    width: 100%;
+  }
+  .fleet .choices {
+    gap: 12px;
+  }
+  .fleet .choices button {
+    min-height: 165px;
+    padding: 20px;
+  }
+  .fleet .choices strong {
+    margin-top: 8px;
+  }
+  .sheet-tools,
+  .application .toolbar,
+  .day-picker {
+    padding: 8px;
+    gap: 6px;
+  }
+  .sheet-tools button,
+  .beacris-admin .sheet-tools button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .filters input {
+    flex-basis: 100%;
+  }
+  .beacris-admin-table td,
+  .beacris-admin-table th {
+    padding: 10px 8px;
+  }
+  .beacris-admin-table button {
+    padding: 8px;
+  }
+  .metrics > div {
+    font-size: 12px;
+  }
+}
+@media print {
+  .sheet-tools,
+  .day-picker {
+    display: none !important;
+  }
+  .sheet-frame {
+    display: block !important;
+    position: static !important;
+  }
+}
+@media screen {
+  .expanded .day-picker small {
+    display: none;
+  }
+  body:has(.expanded) :is(.belacris-session__bar, .application > .toolbar, .beacris-admin-preview-head) {
+    display: none;
+  }
+  .sheet-tools button:focus-visible,
+  .route-sheet button:focus-visible {
+    outline: 2px solid #006b62;
+  }
+  .route-sheet td:focus-within {
+    box-shadow: inset 0 0 0 2px #007668;
+  }
+}
+@media screen and (max-width: 680px) {
+  .beacris-admin .beacris-admin-tablewrap:has(.sheets-list) {
+    max-height: none;
+    overflow: visible;
+  }
+  .sheets-list,
+  .sheets-list tbody {
+    display: block;
+  }
+  .sheets-list thead {
+    position: absolute;
+    clip-path: inset(100%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+  }
+  .sheets-list tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: 12px 0;
+    gap: 6px;
+    border-top: 1px solid var(--line);
+  }
+  .sheets-list td {
+    padding: 3px 0;
+    border: none;
+    font-size: 13px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .sheets-list td:nth-child(2),
+  .sheets-list td:nth-child(4) {
+    text-align: right;
+  }
+  .sheets-list td:nth-child(5) {
+    grid-column: 1/-1;
+  }
+  .sheets-list button {
+    width: 100%;
+    min-height: 40px;
+  }
+  .expanded .day-picker,
+  .expanded .sheet-tools {
+    padding: 5px;
+    gap: 4px;
+  }
+  .expanded .day-picker button {
+    font-size: 17px;
+    padding: 4px 11px;
+  }
+  .expanded .day-picker select {
+    padding: 5px;
+  }
+  .expanded .sheet-tools button {
+    padding: 6px;
+    font-size: 12px;
+  }
 }

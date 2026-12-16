@@ -84,7 +84,7 @@ function sheetTable(data, { columns, widths, headers, length }) {
           new TableRow({
             cantSplit: true,
             height: { value: 210, rule: 'atLeast' },
-            children: line.map(({ key, span, rowSpan, subtotal }, j) =>
+            children: line.map(({ key, span, rowSpan, subtotal }) =>
               cell(span ? subtotal : key === 'data' ? dateLabel(row) : (row[key] ?? ''), {
                 span,
                 rowSpan,

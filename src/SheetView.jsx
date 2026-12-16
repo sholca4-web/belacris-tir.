@@ -1,6 +1,27 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-export default function SheetView({ children }) {
+export default function SheetView({ children, navigation }) {
+  const [full, setFull] = useState(false)
+  useEffect(() => {
+    if (!full) return
+    function onKey(e) {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open],.overlay')) setFull(false)
+    }
+    function sync() {
+      if (!document.fullscreenElement) setFull(false)
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('fullscreenchange', sync)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('fullscreenchange', sync)
+    }
+  }, [full])
+  function toggleFull() {
+    if (full && document.fullscreenElement) document.exitFullscreen().catch(() => {})
+    if (!full && document.fullscreenEnabled) document.documentElement.requestFullscreen().catch(() => {})
+    setFull(!full)
+  }
   const panel = useRef(null)
   const drag = useRef(null)
   const anchor = useRef(null)
@@ -55,7 +76,8 @@ export default function SheetView({ children }) {
     e.currentTarget.scrollTo(from.x - e.clientX, from.y - e.clientY)
   }
   return (
-    <>
+    <div className={full ? 'sheet-frame expanded' : 'sheet-frame'}>
+      {navigation}
       <div className="sheet-tools" role="group" aria-label="Vizualizare foaie">
         <button aria-label="Micșorează" disabled={zoom <= 20} onClick={() => resize(zoom - 10)}>
           −
@@ -69,6 +91,9 @@ export default function SheetView({ children }) {
         <button onClick={() => resize(Math.floor((panel.current.clientWidth - 34) / 16))}>Pe lățime</button>
         <button aria-pressed={pan} onClick={() => setPan(!pan)}>
           {pan ? 'Oprește mutarea' : 'Mută tabelul'}
+        </button>
+        <button className="expand-button" aria-pressed={full} onClick={toggleFull}>
+          {full ? 'Ieși din ecran complet' : 'Ecran complet'}
         </button>
         {pan && <small>Trage foaia cu mouse-ul sau cu degetul.</small>}
       </div>
@@ -85,6 +110,6 @@ export default function SheetView({ children }) {
           {children}
         </div>
       </div>
-    </>
+    </div>
   )
 }

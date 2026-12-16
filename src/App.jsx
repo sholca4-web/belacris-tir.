@@ -206,10 +206,6 @@ function App({ profil }) {
   }
   return (
     <div className="application">
-      <header className="topbar">
-        <strong>BELACRIS SRL</strong>
-        <span>Panou șofer</span>
-      </header>
       {page !== 'sofer' ? (
         <Camioane
           key={uid}

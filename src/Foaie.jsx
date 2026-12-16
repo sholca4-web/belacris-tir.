@@ -105,38 +105,6 @@ export default function Foaie({ data, edit, sign, header, month }) {
   }
   return (
     <>
-      {dates.length > 0 && (
-        <div className="day-picker">
-          <button
-            disabled={position <= 0}
-            onClick={() => setDay(dates[position - 1])}
-            aria-label="Ziua precedentă"
-          >
-            ‹
-          </button>
-          <label>
-            Ziua afișată{' '}
-            <select value={day} onChange={(e) => setDay(e.target.value)}>
-              <option value="">Toată luna</option>
-              {dates.map((d) => (
-                <option key={d} value={d}>
-                  {d.split('-').reverse().join('.')}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            disabled={position === count - 1}
-            onClick={() => setDay(dates[position + 1])}
-            aria-label="Ziua următoare"
-          >
-            ›
-          </button>
-          <small>
-            Stare, alimentări, ulei, AdBlue, revizii, Parbrizol și staționări. Celelalte rubrici rămân lunare.
-          </small>
-        </div>
-      )}
       {picker && (
         <dialog
           className="date-dialog"
@@ -189,7 +157,43 @@ export default function Foaie({ data, edit, sign, header, month }) {
           </div>
         </dialog>
       )}
-      <SheetView>
+      <SheetView
+        navigation={
+          dates.length > 0 && (
+            <div className="day-picker">
+              <button
+                disabled={position <= 0}
+                onClick={() => setDay(dates[position - 1])}
+                aria-label="Ziua precedentă"
+              >
+                ‹
+              </button>
+              <label>
+                Ziua afișată{' '}
+                <select value={day} onChange={(e) => setDay(e.target.value)}>
+                  <option value="">Toată luna</option>
+                  {dates.map((d) => (
+                    <option key={d} value={d}>
+                      {d.split('-').reverse().join('.')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                disabled={position === count - 1}
+                onClick={() => setDay(dates[position + 1])}
+                aria-label="Ziua următoare"
+              >
+                ›
+              </button>
+              <small>
+                Stare, alimentări, ulei, AdBlue, revizii, Parbrizol și staționări. Celelalte rubrici rămân
+                lunare.
+              </small>
+            </div>
+          )
+        }
+      >
         <h2>FOAIE DE PARCURS</h2>
         {day && (
           <p>

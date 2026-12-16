@@ -3,6 +3,18 @@ import { collection, doc, onSnapshot, writeBatch, getDoc, Bytes } from 'firebase
 import { db } from './firebase'
 import './Camioane.css'
 
+const personalTypes = [
+  'Permis de conducere',
+  'Carte de identitate',
+  'Card tahograf',
+  'Atestat profesional',
+  'Certificat ADR',
+  'Aviz medical',
+  'Aviz psihologic',
+  'Pașaport',
+  'Alt document',
+]
+const personalKey = '@personal'
 const categories = [
   'RCA',
   'CASCO',
@@ -68,6 +80,7 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
   const [file, setFile] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [personal, setPersonal] = useState(false)
   const [history, setHistory] = useState(false)
   const path = ['camioaneSofer', uid, 'registru']
   useEffect(() => {
@@ -97,8 +110,9 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
     }
   }, [uid])
   const trucks = rows.filter((r) => r.kind === 'camion').sort((a, b) => a.plate.localeCompare(b.plate))
-  const truck =
-    trucks.find((t) => t.id === selected) || trucks.find((t) => t.id === plateKey(plate || '')) || trucks[0]
+  const truck = personal
+    ? { id: personalKey, plate: 'Acte personale' }
+    : trucks.find((t) => t.id === selected) || trucks.find((t) => t.id === plateKey(plate || '')) || trucks[0]
   const entries = rows
     .filter((r) => r.kind === 'entry')
     .sort((a, b) => remaining(a, day) - remaining(b, day) || b.date.localeCompare(a.date))
@@ -189,24 +203,72 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
     return (
       <main className="fleet menu">
         <h2>Bine ai venit{profile.name ? ', ' + profile.name : ''}!</h2>
-        <p>Ce vrei să deschizi?</p>
+        <p>
+          {new Date(day + 'T12:00:00').toLocaleDateString('ro-RO', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          })}
+        </p>
         <div className="choices">
           <button onClick={() => setPage('sofer')}>
             <Icon />
+            <i aria-hidden="true">
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path d="M5 19 19 5M6 5h13v13" />
+              </svg>
+            </i>
             <strong>Foaie de parcurs</strong>
-            <span>Trasee, alimentări și kilometri</span>
+            <span>Trasee, alimentări, kilometri și semnături</span>
           </button>
           <button onClick={() => setPage('camioane')}>
             <Icon truck />
-            <strong>Gestionare camion</strong>
-            <span>Documente, termene și întreținere</span>
+            <i aria-hidden="true">
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path d="M5 19 19 5M6 5h13v13" />
+              </svg>
+            </i>
+            <strong>Documente și termene</strong>
+            <span>Acte personale, camioane și întreținere</span>
             {!!alerts.length && <b>Termene de verificat · {alerts.length}</b>}
           </button>
         </div>
+        {!!alerts.length && <h3>Termene de verificat</h3>}
         {alerts.map((r) => (
-          <p className="warning" key={r.id}>
-            {r.truck} · {r.category} · {format(r.expiry)} · {notice(remaining(r, day))}
-          </p>
+          <button
+            type="button"
+            className="deadline"
+            key={r.id}
+            onClick={() => {
+              setPersonal(r.truck === personalKey)
+              if (r.truck !== personalKey) setSelected(r.truck)
+              setHistory(false)
+              start(null)
+              setPage('camioane')
+            }}
+          >
+            <span>
+              {r.truck === personalKey ? 'Acte personale' : r.truck} · <strong>{r.category}</strong>
+            </span>
+            <span>
+              {format(r.expiry)} <b className="warning">{notice(remaining(r, day))}</b>
+            </span>
+          </button>
         ))}
         {status && <p>{status}</p>}
       </main>
@@ -217,12 +279,33 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
       <button className="plain" disabled={busy} onClick={() => setPage('acasa')}>
         ← Meniu
       </button>
-      <h2>Gestionare camion</h2>
+      <h2>Documente și termene</h2>
       {status && <p role="status">{status}</p>}
       {ready && !draft && (
         <>
+          <div className="switcher" role="group" aria-label="Tipul documentelor">
+            {[false, true].map((mode) => (
+              <button
+                key={String(mode)}
+                aria-pressed={personal === mode}
+                onClick={() => {
+                  setPersonal(mode)
+                  setHistory(false)
+                  setError('')
+                }}
+              >
+                {mode ? 'Acte personale' : 'Camioane'}
+              </button>
+            ))}
+          </div>
+          {personal && (
+            <p>
+              Actele tale sunt asociate contului tău, indiferent de camion. Pentru alerte este suficient să
+              completezi datele. Atașarea unei copii este opțională.
+            </p>
+          )}
           <div className="fleet-bar">
-            {truck && (
+            {truck && !personal && (
               <label>
                 Camion
                 <select
@@ -241,19 +324,21 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
                 </select>
               </label>
             )}
-            <button
-              className="plain"
-              onClick={() => start({ kind: 'camion', plate: trucks.length ? '' : plate || '', model: '' })}
-            >
-              + Adaugă camion
-            </button>
+            {!personal && (
+              <button
+                className="plain"
+                onClick={() => start({ kind: 'camion', plate: trucks.length ? '' : plate || '', model: '' })}
+              >
+                + Adaugă camion
+              </button>
+            )}
             {truck && (
               <button
                 onClick={() =>
                   start({
                     kind: 'entry',
                     truck: truck.id,
-                    category: 'RCA',
+                    category: personal ? personalTypes[0] : 'RCA',
                     date: day,
                     expiry: '',
                     km: '',
@@ -337,13 +422,13 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
                 <label>
                   Categorie
                   <select value={draft.category} onChange={(e) => change('category', e.target.value)}>
-                    {categories.map((c) => (
+                    {(personal ? personalTypes : categories).map((c) => (
                       <option key={c}>{c}</option>
                     ))}
                   </select>
                 </label>
                 <label>
-                  Data documentului sau a lucrării
+                  {personal ? 'Data emiterii' : 'Data documentului sau a lucrării'}
                   <input
                     required
                     type="date"
@@ -352,33 +437,37 @@ export default function Camioane({ uid, profile, plate, open, setPage }) {
                   />
                 </label>
                 <label>
-                  Expirare sau următorul termen
+                  {personal ? 'Data expirării' : 'Expirare sau următorul termen'}
                   <input
                     type="date"
-                    required={categories.slice(0, 5).includes(draft.category)}
+                    required={personal || categories.slice(0, 5).includes(draft.category)}
                     min={draft.date}
                     value={draft.expiry}
                     onChange={(e) => change('expiry', e.target.value)}
                   />
                 </label>
-                <label>
-                  Kilometraj (km)
-                  <input
-                    type="number"
-                    min="0"
-                    value={draft.km}
-                    onChange={(e) => change('km', e.target.value)}
-                  />
-                </label>
-                <label>
-                  Următoarea intervenție (km)
-                  <input
-                    type="number"
-                    min={draft.km || 0}
-                    value={draft.nextKm}
-                    onChange={(e) => change('nextKm', e.target.value)}
-                  />
-                </label>
+                {!personal && (
+                  <>
+                    <label>
+                      Kilometraj (km)
+                      <input
+                        type="number"
+                        min="0"
+                        value={draft.km}
+                        onChange={(e) => change('km', e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Următoarea intervenție (km)
+                      <input
+                        type="number"
+                        min={draft.km || 0}
+                        value={draft.nextKm}
+                        onChange={(e) => change('nextKm', e.target.value)}
+                      />
+                    </label>
+                  </>
+                )}
                 <label>
                   Denumire și observații
                   <textarea

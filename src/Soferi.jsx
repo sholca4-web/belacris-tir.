@@ -6,7 +6,7 @@ import './FoaieModel.css'
 import { exportFoaieWord } from './ExportWord'
 
 import Foaie from './Foaie'
-import { normalize } from './model'
+import { normalize, totalKilometri } from './model'
 const EMPTY = '—'
 
 export default function Soferi() {
@@ -61,59 +61,195 @@ export default function Soferi() {
     }
   }, [])
   const selected = foi.find((f) => f.id === selectedId)
+  const [query, setQuery] = useState('')
+  const [month, setMonth] = useState('')
+  const [people, setPeople] = useState(false)
+  const clean = (v) =>
+    String(v || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[\s-]/g, '')
+  const search = clean(query)
+  const months = [...new Set(foi.map((f) => f.luna).filter(Boolean))].sort().reverse()
+  const matching = foi
+    .filter(
+      (f) =>
+        (!month || month === f.luna) &&
+        [f.ownerName, f.numar, f.continut?.sofer].some((v) => clean(v).includes(search)),
+    )
+    .sort(
+      (a, b) =>
+        (b.luna || '').localeCompare(a.luna || '') ||
+        (a.ownerName || '').localeCompare(b.ownerName || '', 'ro'),
+    )
+  const drivers = users
+    .filter((u) => clean(u.name).includes(search))
+    .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ro'))
+  const stats = matching.map((f) => {
+    const routes = Array.isArray(f.continut?.parcurs) ? f.continut.parcurs : []
+    const values = routes.map((r) => totalKilometri(r)).filter(Boolean)
+    const invalid = values.some((v) => !Number.isFinite(Number(v)))
+    return {
+      f,
+      km: invalid ? null : values.reduce((sum, v) => sum + Number(v), 0),
+      invalid,
+      hasKm: values.length > 0,
+    }
+  })
+  const fmt = (n) => n.toLocaleString('ro-RO', { maximumFractionDigits: 2 })
+  const invalid = stats.filter((s) => s.invalid).length
+  const metrics = people
+    ? [
+        ['Conturi', drivers.length],
+        ['Șoferi activi', drivers.filter((u) => u.active && u.role === 'sofer').length],
+        ['Administratori', drivers.filter((u) => u.role === 'admin').length],
+        ['Conturi inactive', drivers.filter((u) => !u.active).length],
+      ]
+    : [
+        ['Foi de parcurs', matching.length],
+        ['Șoferi cu foi', new Set(matching.map((f) => f.ownerUid || f.ownerName).filter(Boolean)).size],
+        ['Camioane', new Set(matching.map((f) => clean(f.numar)).filter(Boolean)).size],
+        ['Km înregistrați', fmt(stats.reduce((sum, s) => sum + (s.km ?? 0), 0))],
+      ]
+  const source = people ? 'users' : 'foi'
   return (
     <main className="beacris-admin">
-      <h2>Panou administrator BELACRIS</h2>
-      <h3>Utilizatori ({users.length})</h3>
-      {errors.users && <p role="alert">Eroare utilizatori: {errors.users}</p>}
-      {!loaded.users && <p>Se încarcă utilizatorii...</p>}
-      <div className="beacris-admin-tablewrap">
-        <table className="beacris-admin-table">
-          <thead>
-            <tr>
-              <th>Nume</th>
-              <th>Rol</th>
-              <th>Stare</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id}>
-                <td>{u.name || EMPTY}</td>
-                <td>{u.role || EMPTY}</td>
-                <td>{u.active ? 'Activ' : 'Inactiv'}</td>
-              </tr>
+      {!selected && (
+        <>
+          <div className="admin-head">
+            <div>
+              <small>ADMINISTRARE</small>
+              <h2>Panoul flotei</h2>
+            </div>
+            <div className="switcher" role="group" aria-label="Secțiuni">
+              {['Foi de parcurs', 'Utilizatori'].map((name, i) => (
+                <button
+                  key={name}
+                  aria-pressed={people === !!i}
+                  onClick={() => {
+                    setPeople(!!i)
+                    setQuery('')
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="metrics">
+            {metrics.map(([label, n]) => (
+              <div key={label}>
+                <span>{label}</span>
+                <strong>{loaded[source] && !errors[source] ? n : EMPTY}</strong>
+              </div>
             ))}
-          </tbody>
-        </table>
-      </div>
-      <h3>Foi de parcurs sincronizate ({foi.length})</h3>
-      {errors.foi && <p role="alert">Eroare foi: {errors.foi}</p>}
-      {!loaded.foi && <p>Se încarcă foile...</p>}
-      <div className="beacris-admin-tablewrap">
-        <table className="beacris-admin-table">
-          <thead>
-            <tr>
-              <th>Șofer</th>
-              <th>Luna</th>
-              <th>Camion</th>
-              <th>Acțiune</th>
-            </tr>
-          </thead>
-          <tbody>
-            {foi.map((f) => (
-              <tr key={f.id}>
-                <td>{f.ownerName || EMPTY}</td>
-                <td>{f.luna || EMPTY}</td>
-                <td>{f.numar || EMPTY}</td>
-                <td>
-                  <button onClick={() => setSelectedId(f.id)}>Verifică foaia</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          </div>
+          <section className="register">
+            <div className="filters">
+              <input
+                type="search"
+                aria-label="Caută"
+                placeholder={people ? 'Caută după nume' : 'Caută șofer sau camion'}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {!people && (
+                <select aria-label="Filtrează luna" value={month} onChange={(e) => setMonth(e.target.value)}>
+                  <option value="">Toate lunile</option>
+                  {months.map((m) => (
+                    <option key={m} value={m}>
+                      {m.split('-').reverse().join(' / ')}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {(query || (!people && month)) && (
+                <button
+                  onClick={() => {
+                    setQuery('')
+                    setMonth('')
+                  }}
+                >
+                  Resetează
+                </button>
+              )}
+            </div>
+            {!people && invalid > 0 && (
+              <p role="alert">
+                Foi excluse din totalul kilometrilor din cauza valorilor nevalide: {invalid}.
+              </p>
+            )}
+            {errors[source] ? (
+              <p role="alert">Date indisponibile · {errors[source]}</p>
+            ) : !loaded[source] ? (
+              <p>Se încarcă…</p>
+            ) : !(people ? drivers : matching).length ? (
+              <p>Nu există rezultate pentru această selecție.</p>
+            ) : (
+              <div className="beacris-admin-tablewrap">
+                <table className={people ? 'beacris-admin-table' : 'beacris-admin-table sheets-list'}>
+                  <thead>
+                    <tr>
+                      {(people
+                        ? ['Nume', 'Rol', 'Stare']
+                        : ['Șofer', 'Camion', 'Luna', 'Kilometri', 'Acțiune']
+                      ).map((v) => (
+                        <th key={v}>{v}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {people
+                      ? drivers.map((u) => (
+                          <tr key={u.id}>
+                            <td>
+                              <strong>{u.name || EMPTY}</strong>
+                            </td>
+                            <td>
+                              {u.role === 'admin'
+                                ? 'Administrator'
+                                : u.role === 'sofer'
+                                  ? 'Șofer'
+                                  : u.role || EMPTY}
+                            </td>
+                            <td>
+                              <span className={u.active ? 'active-status' : 'idle-status'}>
+                                {u.active ? 'Activ' : 'Inactiv'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      : stats.map(({ f, km, hasKm }) => (
+                          <tr key={f.id}>
+                            <td>
+                              <strong>{f.ownerName || f.continut?.sofer || EMPTY}</strong>
+                            </td>
+                            <td>
+                              <span className="plate">{f.numar || EMPTY}</span>
+                            </td>
+                            <td>{f.luna?.split('-').reverse().join(' / ') || EMPTY}</td>
+                            <td>{km === null ? 'De verificat' : hasKm ? fmt(km) + ' km' : EMPTY}</td>
+                            <td>
+                              <button
+                                onClick={() => {
+                                  setExportError('')
+                                  setSelectedId(f.id)
+                                  window.scrollTo(0, 0)
+                                }}
+                              >
+                                Deschide →
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </>
+      )}
       {selected && (
         <section className="beacris-admin-preview">
           <div className="beacris-admin-preview-head">
@@ -121,7 +257,7 @@ export default function Soferi() {
               <h3>
                 {selected.ownerName || 'Șofer'} — {selected.luna || ''}
               </h3>
-              <p>Vizualizare completă, numai pentru citire. Exportul Word este o versiune de test.</p>
+              <p>{selected.numar || 'Camion nespecificat'} · Numai pentru citire</p>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button onClick={() => window.print()}>Tipărește</button>

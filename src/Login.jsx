@@ -46,11 +46,7 @@ export default function Login() {
         if (!activ) return
 
         const date = rezultat.data()
-        if (
-          rezultat.exists() &&
-          date?.active === true &&
-          ['admin', 'sofer'].includes(date.role)
-        ) {
+        if (rezultat.exists() && date?.active === true && ['admin', 'sofer'].includes(date.role)) {
           setUser(utilizator)
           setProfil(date)
           setEroare('')
@@ -82,11 +78,7 @@ export default function Login() {
     setSending(true)
 
     try {
-      await signInWithEmailAndPassword(
-        auth,
-        identificatorFirebase(identificator),
-        parola
-      )
+      await signInWithEmailAndPassword(auth, identificatorFirebase(identificator), parola)
     } catch (error) {
       console.error('Autentificare Firebase:', error.code)
       setEroare('Utilizatorul sau parola sunt incorecte. Verifica datele si incearca din nou.')
@@ -120,9 +112,15 @@ export default function Login() {
     return (
       <div className="belacris-session">
         <div className="belacris-session__bar">
+          <div className="brand">
+            <img alt="" src="/favicon.svg" />
+            BELACRIS <span>TIR</span>
+          </div>
           <div className="belacris-session__identity">
             <span className="belacris-session__dot" aria-hidden="true" />
-            <span>Conectat: <strong>{profil.name || 'Utilizator'}</strong></span>
+            <span>
+              <strong>{profil.name || 'Utilizator'}</strong>
+            </span>
             <span className="belacris-session__role">
               {profil.role === 'admin' ? 'Administrator' : 'Șofer'}
             </span>
@@ -144,13 +142,15 @@ export default function Login() {
       <section className="belacris-login__card" aria-label="Autentificare Belacris Tir">
         <div className="belacris-login__pill">
           <span className="belacris-login__pill-dot" />
-          PLATFORMA DE TRANSPORT
+          PLATFORMĂ DE TRANSPORT
         </div>
-        <h1>BELACRIS <span>TIR</span></h1>
-        <p className="belacris-login__subtitle">Foi de parcurs, într-un singur loc.</p>
+        <h1>
+          BELACRIS <span>TIR</span>
+        </h1>
+        <p className="belacris-login__subtitle">Foi de parcurs, documente și termene.</p>
 
         <form onSubmit={conectare} className="belacris-login__form">
-          <label htmlFor="login-utilizator">Utilizator sau Email</label>
+          <label htmlFor="login-utilizator">Utilizator sau e-mail</label>
           <input
             id="login-utilizator"
             type="text"
@@ -160,7 +160,7 @@ export default function Login() {
             autoCapitalize="none"
             value={identificator}
             onChange={(event) => setIdentificator(event.target.value)}
-            placeholder="Ex.: monoranu sau emailul adminului"
+            placeholder="Nume de utilizator sau e-mail"
           />
 
           <label htmlFor="login-parola">Parolă</label>
@@ -185,7 +185,11 @@ export default function Login() {
             </button>
           </div>
 
-          {eroare && <p className="belacris-login__error" role="alert">{eroare}</p>}
+          {eroare && (
+            <p className="belacris-login__error" role="alert">
+              {eroare}
+            </p>
+          )}
 
           <button className="belacris-login__submit" type="submit" disabled={sending}>
             {sending ? 'Se conectează...' : 'Conectare'}
