@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth'
-import { doc, getDoc } from 'firebase/firestore'
+import { sendEmailVerification, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth'
+import { doc, onSnapshot } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import App from './App'
 import Soferi from './Soferi'
@@ -37,10 +37,12 @@ export default function Login() {
   const [eroare, setEroare] = useState('')
 
   useEffect(() => {
-    let activ = true
+    let activ = true,
+      stop = () => {}
 
     const unsubscribe = onAuthStateChanged(auth, async (utilizator) => {
       if (!activ) return
+      stop()
       setChecking(true)
       setUser(null)
       setProfil(null)
@@ -50,32 +52,47 @@ export default function Login() {
         return
       }
 
-      try {
-        const rezultat = await getDoc(doc(db, 'users', utilizator.uid))
-        if (!activ) return
-
-        const date = rezultat.data()
-        if (rezultat.exists() && date?.active === true && ['admin', 'sofer'].includes(date.role)) {
+      const fail = () => {
+        if (activ) {
+          setProfil(null)
+          setChecking(false)
+          setEroare('Acces indisponibil. Verifică profilul și conexiunea.')
+          signOut(auth)
+        }
+      }
+      stop = onSnapshot(
+        doc(db, 'users', utilizator.uid),
+        { includeMetadataChanges: true },
+        (snap) => {
+          if (!activ || auth.currentUser?.uid !== utilizator.uid) return
+          const date = snap.data()
+          if (snap.metadata.fromCache && date?.role !== 'sofer') return
+          if (!date?.active || !['principal', 'admin', 'sofer'].includes(date.role)) return fail()
+          if (date.role === 'principal' && !utilizator.emailVerified) {
+            stop()
+            setChecking(false)
+            setEroare('Verifică adresa principală de e-mail.')
+            sendEmailVerification(utilizator)
+              .then(() =>
+                setEroare('Deschide linkul de verificare primit prin e-mail, apoi autentifică-te din nou.'),
+              )
+              .catch(() => setEroare('Verifică mesajele primite sau încearcă din nou mai târziu.'))
+              .finally(() => signOut(auth))
+            return
+          }
           setUser(utilizator)
           setProfil(date)
           setEroare('')
           setParola('')
-        } else {
-          setEroare('Contul nu este activ sau nu are un profil valid.')
-          await signOut(auth)
-        }
-      } catch (error) {
-        console.error('Eroare la verificarea profilului:', error)
-        if (activ) {
-          setEroare('Nu am putut verifica profilul. Verifica conexiunea la internet.')
-        }
-      } finally {
-        if (activ) setChecking(false)
-      }
+          setChecking(false)
+        },
+        fail,
+      )
     })
 
     return () => {
       activ = false
+      stop()
       unsubscribe()
     }
   }, [])
@@ -131,7 +148,11 @@ export default function Login() {
               <strong>{profil.name || 'Utilizator'}</strong>
             </span>
             <span className="belacris-session__role">
-              {profil.role === 'admin' ? 'Administrator' : 'Șofer'}
+              {profil.role === 'principal'
+                ? 'Administrator principal'
+                : profil.role === 'admin'
+                  ? 'Administrator · aprobare'
+                  : 'Șofer'}
             </span>
           </div>
           <button
@@ -155,7 +176,11 @@ export default function Login() {
             Deconectare
           </button>
         </div>
-        {profil.role === 'admin' ? <Soferi /> : <App profil={profil} onBusy={setBusySheet} />}
+        {profil.role !== 'sofer' ? (
+          <Soferi key={profil.role} principal={profil.role === 'principal'} />
+        ) : (
+          <App profil={profil} onBusy={setBusySheet} />
+        )}
       </div>
     )
   }

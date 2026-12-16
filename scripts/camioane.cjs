@@ -33,7 +33,7 @@ function extend(source) {
   const root = code.match(/\bmatch\s+\/databases\/\{([A-Za-z_]\w*)\}\/documents\s*\{/)
   const base = fragment.replaceAll('$(database)', () => '$(' + root[1] + ')')
   const extra = fs
-    .readFileSync(path.join(__dirname, 'flota.rules'), 'utf8')
+    .readFileSync(path.join(__dirname, 'legacy.rules'), 'utf8')
     .trimEnd()
     .replaceAll('$(database)', () => '$(' + root[1] + ')')
   const pos = withRegistry.indexOf(base, root.index) + base.length
@@ -42,6 +42,99 @@ function extend(source) {
     throw Error('Există reguli de flotă diferite. Publicarea s-a oprit.')
   return withRegistry.slice(0, pos) + '\n' + extra + withRegistry.slice(pos)
 }
+function policy(source, uid) {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw Error('UID invalid')
+  const read = (name) => fs.readFileSync(path.join(__dirname, name + '.rules'), 'utf8').trimEnd()
+  const result = read('access')
+    .replace('OWNER_UID', uid)
+    .replace('    // REGISTRY', () => fragment)
+    .replace('    // FLEET', () => read('flota'))
+  if (result === source.trimEnd()) return result
+  const old = codeOnly(extend(source))
+  const paths = [...old.matchAll(/\bmatch\s+\/([^\s/]+)/g)].map((m) => m[1])
+  if (
+    !paths.includes('users') ||
+    !paths.includes('foiParcurs') ||
+    paths.some(
+      (n) =>
+        ![
+          'databases',
+          'users',
+          'foiParcurs',
+          'camioaneSofer',
+          'fisier',
+          'alocariV2',
+          'incidenteV2',
+          'validariV2',
+          'jurnalV2',
+        ].includes(n) && !n.startsWith('{'),
+    )
+  )
+    throw Error('Colecții necunoscute. Verifică regulile existente.')
+  return result
+}
+async function owner(lib, project, account) {
+  const email = process.env.BELACRIS_OWNER
+  if (!email || account.user.email.toLowerCase() !== email)
+    throw Error('Conectează-te în Firebase CLI cu adresa principală.')
+  const { Client } = require(lib + '/apiv2')
+  const client = (urlPrefix) => new Client({ apiVersion: 'v1', auth: true, urlPrefix })
+  const opts = { skipLog: { body: true, resBody: true, queryParams: true } }
+  const lookup = await client('https://identitytoolkit.googleapis.com').post(
+    'projects/' + project + '/accounts:lookup',
+    { email: [email] },
+    opts,
+  )
+  const user = lookup.body.users?.[0]
+  if (!user || user.disabled || user.email.toLowerCase() !== email)
+    throw Error('Contul indicat lipsește sau este dezactivat în Firebase Authentication.')
+  const uid = user.localId
+  const db = client('https://firestore.googleapis.com')
+  const base = 'projects/' + project + '/databases/(default)/documents'
+  const query = async (fieldFilter) =>
+    (
+      await db.post(
+        base + ':runQuery',
+        { structuredQuery: { from: [{ collectionId: 'users' }], where: { fieldFilter } } },
+        opts,
+      )
+    ).body.flatMap((r) => (r.document ? [r.document] : []))
+  const existing = await query({
+    field: { fieldPath: 'role' },
+    op: 'EQUAL',
+    value: { stringValue: 'principal' },
+  })
+  const name = base + '/users/' + uid
+  if (existing.some((d) => d.name !== name))
+    throw Error('Există alt administrator principal. Transfer oprit.')
+  const [profile] = await query({
+    field: { fieldPath: '__name__' },
+    op: 'EQUAL',
+    value: { referenceValue: name },
+  })
+  return {
+    uid,
+    activate: async () => {
+      if (profile?.fields.role?.stringValue === 'principal' && profile.fields.active?.booleanValue) return
+      const fields = { role: { stringValue: 'principal' }, active: { booleanValue: true } }
+      if (!profile) fields.name = { stringValue: 'Administrator principal' }
+      await db.post(
+        base + ':commit',
+        {
+          writes: [
+            {
+              update: { name, fields },
+              updateMask: { fieldPaths: Object.keys(fields) },
+              currentDocument: profile ? { updateTime: profile.updateTime } : { exists: false },
+            },
+          ],
+        },
+        opts,
+      )
+    },
+  }
+}
+
 async function publish() {
   const project = 'jarvis-f8677'
   const lib = path.resolve(process.argv[2], 'node_modules/firebase-tools/lib')
@@ -60,9 +153,10 @@ async function publish() {
   if (!previous) throw Error('Lipsesc regulile Firestore.')
   const files = await rules.getRulesetContent(previous)
   if (files.length !== 1) throw Error('Verifică fișierele Firestore.')
+  const target = await owner(lib, project, account)
   let content
   try {
-    content = extend(files[0].content)
+    content = policy(files[0].content, target.uid)
   } catch (error) {
     // Diagnostic outside the repo. No user documents or credentials are read.
     const report = path.resolve(__dirname, '../../firestore-review.rules')
@@ -70,16 +164,17 @@ async function publish() {
     console.error('Regulile curente au fost salvate pentru verificare în', report)
     throw error
   }
-  if (content === files[0].content) return
+  if (content === files[0].content.trimEnd()) return target.activate()
   const next = await rules.createRuleset(project, [{ name: files[0].name, content }])
   if ((await current()) !== previous) throw Error('Regulile s-au schimbat. Reîncearcă.')
   console.log('Versiune anterioară Firestore:', previous)
   await rules.updateRelease(project, next, 'cloud.firestore')
-  console.log('Registrul personal al șoferului este configurat.')
+  await target.activate()
+  console.log('Acces principal activat.')
 }
 if (require.main === module)
   publish().catch((e) => {
     console.error(e.message)
     process.exitCode = 1
   })
-module.exports = { extend }
+module.exports = { extend, policy }

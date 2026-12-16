@@ -33,3 +33,12 @@ test('nu permite reguli generale active sau conflicte', () => {
   }
   assert.throws(() => extend(''))
 })
+test('migrare acces principal din ambele versiuni ale registrului', () => {
+  const { policy } = require('./camioane.cjs')
+  const base = wrap(other + '\nmatch /foiParcurs/{id} {}\n' + deny)
+  const next = policy(base, 'boss')
+  assert.equal(policy(extend(base), 'boss'), next)
+  assert.equal(policy(next, 'boss'), next)
+  assert.throws(() => policy(next, 'alt'))
+  assert.throws(() => policy(wrap(other + '\nmatch /foiParcurs/{id} {} match /extra/{id} {}'), 'boss'))
+})

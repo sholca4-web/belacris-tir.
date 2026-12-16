@@ -53,3 +53,12 @@ export function record(name, id, values, uid, text, update = false) {
   return batch.commit()
 }
 export const locked = (v) => ['Trimisă', 'Aprobată'].includes(v?.state)
+export function approve(id) {
+  const batch = writeBatch(db)
+  batch.update(doc(db, 'validariV2', id), {
+    state: 'Aprobată',
+    at: serverTimestamp(),
+    approvedBy: auth.currentUser.uid,
+  })
+  return batch.commit()
+}

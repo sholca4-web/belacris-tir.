@@ -7,13 +7,13 @@
       return fleetRoleV2('sofer') && request.auth.uid == uid;
     }
     match /alocariV2/{uid} {
-      allow get: if fleetOwnerV2(uid) || fleetRoleV2('admin');
-      allow list: if fleetRoleV2('admin');
-      allow create, update: if fleetRoleV2('admin') && request.resource.data.truck is string
+      allow get: if fleetOwnerV2(uid) || viewer();
+      allow list: if viewer();
+      allow create, update: if principal() && request.resource.data.truck is string
         && request.resource.data.trailers is list && request.resource.data.at == request.time;
     }
     match /incidenteV2/{id} {
-      allow read: if fleetRoleV2('admin') || fleetOwnerV2(resource.data.uid);
+      allow read: if viewer() || fleetOwnerV2(resource.data.uid);
       allow create: if fleetOwnerV2(request.resource.data.uid)
         && request.resource.data.keys().hasOnly(['plate','uid','name','km','problem','priority','state','photo','at'])
         && request.resource.data.name is string && request.resource.data.plate is string
@@ -22,7 +22,7 @@
         && request.resource.data.state == 'Raportată' && request.resource.data.at == request.time
         && request.resource.data.photo is string && request.resource.data.photo.size() < 750000
         && (request.resource.data.photo == '' || request.resource.data.photo.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'));
-      allow update: if fleetRoleV2('admin')
+      allow update: if principal()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','at','note'])
         && request.resource.data.state in ['Raportată','În lucru','Rezolvată'] && request.resource.data.at == request.time;
     }
@@ -34,16 +34,20 @@
           && v.note == '' && v.keys().hasOnly(['uid','sheet','state','note','at'])
           && sheet.ownerUid == v.uid && v.sheet == sheet && id == v.uid + '_' + sheet.luna;
       }
-      allow read: if fleetRoleV2('admin') || fleetOwnerV2(resource.data.uid);
+      allow read: if viewer() || fleetOwnerV2(resource.data.uid);
       allow create: if submission();
-      allow update: if (resource.data.state == 'Returnată' && submission()) ||
-        (fleetRoleV2('admin') && resource.data.state == 'Trimisă'
+      allow update: if (fleetRoleV2('admin') && resource.data.uid != request.auth.uid
+        && resource.data.state == 'Trimisă' && request.resource.data.state == 'Aprobată'
+        && request.resource.data.at == request.time && request.resource.data.approvedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','at','approvedBy'])) ||
+        (resource.data.state == 'Returnată' && submission()) ||
+        (principal() && resource.data.state == 'Trimisă'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','at','note'])
         && request.resource.data.state in ['Aprobată','Returnată'] && request.resource.data.at == request.time);
     }
     match /jurnalV2/{uid}/evenimente/{event} {
-      allow read: if fleetRoleV2('admin') || fleetOwnerV2(uid);
-      allow create: if (fleetRoleV2('admin') || fleetOwnerV2(uid))
+      allow read: if viewer() || fleetOwnerV2(uid);
+      allow create: if (principal() || fleetOwnerV2(uid))
         && request.resource.data.actor == request.auth.uid && request.resource.data.at == request.time
         && request.resource.data.text is string && request.resource.data.text.size() < 512;
     }

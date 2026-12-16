@@ -1,3 +1,4 @@
+import { Accounts, Access } from './Accounts'
 import { useFleet, locked } from './fleet'
 import { Assignment, Review, Issues, History } from './Operations'
 import { useEffect, useState } from 'react'
@@ -11,7 +12,7 @@ import Foaie from './Foaie'
 import { normalize, totalKilometri } from './model'
 const EMPTY = '—'
 
-export default function Soferi() {
+export default function Soferi({ principal }) {
   const [users, setUsers] = useState([])
   const [foi, setFoi] = useState([])
   const [selectedId, setSelectedId] = useState(null)
@@ -33,22 +34,24 @@ export default function Soferi() {
   const [errors, setErrors] = useState({})
   const [loaded, setLoaded] = useState({ users: false, foi: false })
   useEffect(() => {
-    const stopUsers = onSnapshot(
-      collection(db, 'users'),
-      (snap) => {
-        setUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
-        setLoaded((s) => ({ ...s, users: true }))
-        setErrors((e) => ({ ...e, users: '' }))
-      },
-      (err) => {
-        setErrors((e) => ({ ...e, users: err.code }))
-        setLoaded((s) => ({ ...s, users: true }))
-      },
-    )
+    const stopUsers = !principal
+      ? () => {}
+      : onSnapshot(
+          collection(db, 'users'),
+          (snap) => {
+            setUsers(snap.docs.map((d) => ({ ...d.data(), id: d.id })))
+            setLoaded((s) => ({ ...s, users: true }))
+            setErrors((e) => ({ ...e, users: '' }))
+          },
+          (err) => {
+            setErrors((e) => ({ ...e, users: err.code }))
+            setLoaded((s) => ({ ...s, users: true }))
+          },
+        )
     const stopFoi = onSnapshot(
       collection(db, 'foiParcurs'),
       (snap) => {
-        setFoi(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
+        setFoi(snap.docs.map((d) => ({ ...d.data(), id: d.id })))
         setLoaded((s) => ({ ...s, foi: true }))
         setErrors((e) => ({ ...e, foi: '' }))
       },
@@ -61,7 +64,7 @@ export default function Soferi() {
       stopUsers()
       stopFoi()
     }
-  }, [])
+  }, [principal])
   const assignments = useFleet('alocariV2')
   const reviews = useFleet('validariV2')
   const issues = useFleet('incidenteV2')
@@ -134,7 +137,7 @@ export default function Soferi() {
               <h2>Panoul flotei</h2>
             </div>
             <div className="switcher" role="group" aria-label="Secțiuni">
-              {['Foi de parcurs', 'Utilizatori'].map((name, i) => (
+              {(principal ? ['Foi de parcurs', 'Utilizatori'] : ['Foi de parcurs']).map((name, i) => (
                 <button
                   key={name}
                   aria-pressed={people === !!i}
@@ -148,6 +151,7 @@ export default function Soferi() {
               ))}
             </div>
           </div>
+          {principal && people && <Accounts />}
           <div className="metrics">
             {metrics.map(([label, n]) => (
               <div key={label}>
@@ -164,7 +168,7 @@ export default function Soferi() {
                 </button>
                 {reviews.error}
               </div>
-              <Issues issues={issues} />
+              <Issues readonly={!principal} issues={issues} />
               {!!stats.length && (
                 <details className="ops">
                   <summary>Kilometri pe camion · selecția curentă</summary>
@@ -234,13 +238,17 @@ export default function Soferi() {
                           <tr key={u.id}>
                             <td>
                               <strong>{u.name || EMPTY}</strong>
+                              <br />
+                              {u.username}
                             </td>
                             <td>
-                              {u.role === 'admin'
-                                ? 'Administrator'
-                                : u.role === 'sofer'
-                                  ? 'Șofer'
-                                  : u.role || EMPTY}
+                              {u.role === 'principal'
+                                ? 'Administrator principal'
+                                : u.role === 'admin'
+                                  ? 'Administrator'
+                                  : u.role === 'sofer'
+                                    ? 'Șofer'
+                                    : u.role || EMPTY}
                             </td>
                             <td>
                               <span className={u.active ? 'active-status' : 'idle-status'}>
@@ -248,6 +256,7 @@ export default function Soferi() {
                               </span>
                             </td>
                             <td>
+                              <Access user={u} />
                               {u.role === 'sofer' && assignments.ready && (
                                 <Assignment user={u} value={assignments.rows.find((a) => a.id === u.id)} />
                               )}
@@ -309,7 +318,7 @@ export default function Soferi() {
             </p>
           )}
           {reviewMap.has(selected.id) && (
-            <Review key={'review-' + selected.id} review={reviewMap.get(selected.id)} />
+            <Review readonly={!principal} key={'review-' + selected.id} review={reviewMap.get(selected.id)} />
           )}
           {selected.ownerUid && (
             <div className="no-print">

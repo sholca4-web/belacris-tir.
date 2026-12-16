@@ -1,3 +1,4 @@
+import { approve } from './fleet'
 import { useState } from 'react'
 import { useFleet, record } from './fleet'
 const when = (stamp) => stamp?.toDate?.().toLocaleString('ro-RO') || 'În sincronizare'
@@ -97,7 +98,7 @@ async function photo(file) {
   if (jpg.length >= 750000) throw Error('Alege o fotografie mai mică.')
   return jpg
 }
-export function Issues({ uid, name, vehicles = [], issues }) {
+export function Issues({ readonly, uid, name, vehicles = [], issues }) {
   const [busy, setBusy] = useState(false),
     [msg, set] = useState('')
   async function send(e, item) {
@@ -194,7 +195,7 @@ export function Issues({ uid, name, vehicles = [], issues }) {
             )}
             {r.note && <p>Observații · {r.note}</p>}
           </div>
-          {!uid && (
+          {!readonly && !uid && (
             <form onSubmit={(e) => send(e, r)}>
               <select aria-label="Stare defecțiune" name="state" defaultValue={r.state}>
                 {['Raportată', 'În lucru', 'Rezolvată'].map((s) => (
@@ -210,24 +211,26 @@ export function Issues({ uid, name, vehicles = [], issues }) {
     </details>
   )
 }
-export function Review({ review }) {
+export function Review({ readonly, review }) {
   const [msg, set] = useState('')
   async function decide(e) {
     e.preventDefault()
     const state = e.nativeEvent.submitter.value
-    const note = new FormData(e.target).get('note').trim()
+    const note = new FormData(e.target).get('note')?.trim() || ''
     if (state === 'Returnată' && !note) return set('Scrie motivul returnării.')
     if (!confirm(state === 'Aprobată' ? 'Aprobi definitiv această versiune?' : 'Returnezi foaia șoferului?'))
       return
     try {
-      await record(
-        'validariV2',
-        review.id,
-        { state, note },
-        review.uid,
-        review.sheet.luna + ' · ' + state,
-        true,
-      )
+      if (readonly) await approve(review.id)
+      else
+        await record(
+          'validariV2',
+          review.id,
+          { state, note },
+          review.uid,
+          review.sheet.luna + ' · ' + state,
+          true,
+        )
     } catch {
       set(failure)
     }
@@ -240,9 +243,9 @@ export function Review({ review }) {
       {review.note}
       {review.state === 'Trimisă' && (
         <form onSubmit={decide}>
-          <input name="note" placeholder="Observații pentru șofer" maxLength={500} />
+          {!readonly && <input name="note" placeholder="Observații pentru șofer" maxLength={500} />}
           <button value="Aprobată">Aprobă definitiv</button>
-          <button value="Returnată">Returnează</button>
+          {!readonly && <button value="Returnată">Returnează</button>}
         </form>
       )}
       {msg}
