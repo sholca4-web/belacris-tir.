@@ -2,14 +2,30 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const fragment = fs.readFileSync(path.join(__dirname, 'camioane.rules'), 'utf8').trimEnd()
+// Keep offsets identical to the original, including comments and string literals.
+function codeOnly(source) {
+  return source.replace(/\/\/[^\n\r]*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g, (token) =>
+    (token.startsWith('/') ? ' ' : 'x').repeat(token.length),
+  )
+}
 function extend(source) {
-  if (source.includes(fragment)) return source
-  const root = /match\s+\/databases\/\{database\}\/documents\s*\{/g
-  const matches = [...source.matchAll(root)]
-  if (matches.length !== 1 || source.includes('camioaneSofer') || /match\s+\/\{[^}]+\}/.test(source))
-    throw Error('Verifică manual regulile existente. Nicio modificare aplicată.')
-  const i = matches[0].index + matches[0][0].length
-  return source.slice(0, i) + '\n' + fragment + '\n' + source.slice(i)
+  const code = codeOnly(source)
+  const roots = [...code.matchAll(/\bmatch\s+\/databases\/\{([A-Za-z_]\w*)\}\/documents\s*\{/g)]
+  if (roots.length !== 1) throw Error('Structura bazei Firestore nu este recunoscută. Publicarea s-a oprit.')
+  const [root] = roots
+  const block = fragment.replaceAll('$(database)', () => '$(' + root[1] + ')')
+  const insertAt = root.index + root[0].length
+  // Firestore combines matching grants with OR. A blanket denial never grants access.
+  const denyOnly = /\bmatch\s+\/\{\w+(?:=\*\*)?\}\s*\{\s*(?:allow\s+[a-z,\s]+:\s*if\s+false\s*;\s*)+\}/g
+  const remaining = code.replace(denyOnly, '')
+  if (/\bmatch\s+\/\{/.test(remaining))
+    throw Error('Regulă generală Firestore cu acces posibil la documente. Publicarea s-a oprit.')
+  const existing = [...code.matchAll(/\bmatch\s+\/camioaneSofer\b/g)]
+  if (existing.length) {
+    if (existing.length === 1 && source.slice(insertAt).startsWith('\n' + block + '\n')) return source
+    throw Error('Există deja reguli diferite pentru camioaneSofer. Publicarea s-a oprit.')
+  }
+  return source.slice(0, insertAt) + '\n' + block + '\n' + source.slice(insertAt)
 }
 async function publish() {
   const project = 'jarvis-f8677'
@@ -29,7 +45,16 @@ async function publish() {
   if (!previous) throw Error('Lipsesc regulile Firestore.')
   const files = await rules.getRulesetContent(previous)
   if (files.length !== 1) throw Error('Verifică fișierele Firestore.')
-  const content = extend(files[0].content)
+  let content
+  try {
+    content = extend(files[0].content)
+  } catch (error) {
+    // Diagnostic outside the repo. No user documents or credentials are read.
+    const report = path.resolve(__dirname, '../../firestore-review.rules')
+    fs.writeFileSync(report, files[0].content, { mode: 0o600 })
+    console.error('Regulile curente au fost salvate pentru verificare în', report)
+    throw error
+  }
   if (content === files[0].content) return
   const next = await rules.createRuleset(project, [{ name: files[0].name, content }])
   if ((await current()) !== previous) throw Error('Regulile s-au schimbat. Reîncearcă.')

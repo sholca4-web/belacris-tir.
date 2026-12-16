@@ -1,0 +1,35 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { extend } = require('./camioane.cjs')
+const wrap = (body, name = 'database') =>
+  "rules_version = '2';\nservice cloud.firestore { match /databases/{" +
+  name +
+  '}/documents {\n' +
+  body +
+  '\n} }'
+const deny = 'match /{document=**} { // fallback\n allow read, write: if false; }'
+const other = 'match /users/{uid} {allow read: if request.auth.uid == uid;}'
+test('păstrează regulile și refuzul implicit, fără duplicare', () => {
+  for (const db of ['database', 'db']) {
+    const source = wrap(other + '\n' + deny, db)
+    const result = extend(source)
+    assert.ok(result.includes(other + '\n' + deny))
+    assert.ok(result.includes('$(' + db + ')/documents/users'))
+    assert.equal(extend(result), result)
+  }
+})
+test('ignoră exemplele comentate', () => {
+  const source = wrap('// match /{all=**} { allow read: if true; }\n' + other)
+  assert.ok(extend(source).includes('camioaneSofer'))
+})
+test('nu permite reguli generale active sau conflicte', () => {
+  for (const body of [
+    'match /{all=**} {allow read, write: if true;}',
+    'match /{all=**} {allow read: if false;allow write: if request.auth!=null;}',
+    'match /{collection}/{id}/registru/{item} {allow read: if true;}',
+    'match /camioaneSofer/{id} {allow read: if true;}',
+  ]) {
+    assert.throws(() => extend(wrap(deny + '\n' + body)))
+  }
+  assert.throws(() => extend(''))
+})
