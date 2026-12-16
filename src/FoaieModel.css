@@ -1,16 +1,170 @@
-/* Modelul din fotografia BELACRIS: antete grupate si sase randuri pe prima pagina. */
-.application .table-pair { display: grid; grid-template-columns: 35% 65%; gap: 0; }
-.application .table-triple { display: grid; grid-template-columns: 36% 30% 34%; gap: 0; }
-.application .table-pair > div, .application .table-triple > div { min-width: 0; }
-.application .belacris-model-small { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.application .belacris-model-small th,
-.beacris-admin .belacris-model-small th { vertical-align: middle; text-align: center; white-space: normal; line-height: 1.15; overflow-wrap: anywhere; }
-.application .belacris-model-small td { vertical-align: middle; }
-.application .belacris-model-journey,
-.beacris-admin .belacris-model-journey { width: 100%; table-layout: fixed; border-collapse: collapse; }
-.application .belacris-model-journey thead th,
-.beacris-admin .belacris-model-journey thead th { vertical-align: middle; text-align: center; white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
-.application .belacris-model-journey td output { display: block; text-align: center; font-weight: 600; }
-.beacris-admin .beacris-document-pair { grid-template-columns: 35% 65%; }
-.beacris-admin .beacris-document-triple { grid-template-columns: 36% 30% 34%; }
-.beacris-admin .belacris-model-journey th { font-size: 8px; }
+.sheet-scroll {
+  overflow: auto;
+  padding: 16px;
+  background: #e8eef5;
+  max-width: 100%;
+}
+.route-sheet {
+  width: 1600px;
+  margin: auto;
+  background: white;
+  color: #111;
+  padding: 24px;
+  font:
+    14px 'Times New Roman',
+    serif;
+}
+.route-sheet h2 {
+  text-align: center;
+  font-size: 19px;
+}
+.sheet-info {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+}
+.sheet-info > * {
+  border: 1px solid;
+  height: 100%;
+  padding: 6px;
+  box-sizing: border-box;
+  align-content: center;
+}
+.sheet-info label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.route-sheet table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 14px 0;
+}
+.route-sheet :is(th, td) {
+  border: 1px solid #222;
+  padding: 2px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.route-sheet th {
+  font-size: 12px;
+  background: #edf3f9;
+  color: #142b50;
+}
+.route-sheet td {
+  height: 32px;
+}
+.route-sheet input,
+.route-sheet button {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 2px;
+  background: white;
+  border: none;
+  color: #111;
+  font: 13px Arial;
+  height: 30px;
+}
+.route-sheet input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+}
+.route-sheet button {
+  font-size: 10px;
+  color: #175aa6;
+}
+.route-sheet input:focus,
+.route-sheet button:hover {
+  background: #e8f4ff;
+  outline: 2px solid #2363c5;
+}
+.route-sheet img {
+  max-height: 28px;
+  max-width: 100%;
+}
+.route-sheet .km-sum {
+  width: 76px;
+  background: #edf3f9;
+}
+.print-value {
+  display: none;
+}
+@page {
+  size: A4 landscape;
+  margin: 8mm;
+}
+@media print {
+  body:has(.route-sheet)
+    :is(
+      .belacris-session__bar,
+      .topbar,
+      .toolbar,
+      .beacris-admin-preview-head,
+      .beacris-admin > :not(.beacris-admin-preview),
+      .route-sheet input,
+      .km-sum
+    ) {
+    display: none !important;
+  }
+  body:has(.route-sheet),
+  body
+    :is(
+      #root,
+      .belacris-session,
+      .application,
+      .beacris-admin,
+      .beacris-admin-preview,
+      .sheet-scroll,
+      .route-sheet
+    ) {
+    width: auto !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: white !important;
+    display: block !important;
+  }
+  .route-sheet {
+    font-size: 8pt;
+  }
+  .route-sheet h2 {
+    font-size: 11pt;
+    margin: 0 0 2mm;
+  }
+  .route-sheet table {
+    margin: 2mm 0;
+  }
+  .route-sheet :is(td, th) {
+    font-size: 6pt;
+    padding: 0.25mm;
+    color: black;
+    height: 3.3mm;
+  }
+  .route-sheet tr {
+    break-inside: avoid;
+  }
+  .route-sheet .routes {
+    break-before: page;
+  }
+  .route-sheet button {
+    height: auto;
+    font-size: 0;
+    padding: 0;
+  }
+  .route-sheet img {
+    max-height: 3mm;
+  }
+  .print-value {
+    display: inline;
+  }
+  .sheet-info label {
+    white-space: normal;
+  }
+}
