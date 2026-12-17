@@ -1,3 +1,4 @@
+import { publishDoc, cleanPlate, plates } from './central'
 import { Issues, History } from './Operations'
 import { event } from './fleet'
 import { numberKm } from './routes'
@@ -517,6 +518,32 @@ export default function Camioane({
                       </button>
                     )}
                   </div>
+                  {!personal && !history && plates(assignment).includes(cleanPlate(r.truck)) && (
+                    <button
+                      disabled={busy}
+                      onClick={async () => {
+                        if (
+                          !confirm(
+                            'Copiezi categoria, termenul și fișierul în registrul comun pentru ' +
+                              r.truck +
+                              '? Administratorii și șoferii alocați vor vedea copia.',
+                          )
+                        )
+                          return
+                        setBusy(true)
+                        try {
+                          await publishDoc(cleanPlate(r.truck), r.category, r.expiry, null, r)
+                          alert('Copie publicată în registrul flotei.')
+                        } catch {
+                          setError('Publicarea nu a fost confirmată. Verifică alocarea în registrul central.')
+                        } finally {
+                          setBusy(false)
+                        }
+                      }}
+                    >
+                      Copiază în flotă
+                    </button>
+                  )}
                   <button onClick={() => start(r)}>Editează</button>
                 </article>
               ))}

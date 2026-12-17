@@ -1,3 +1,4 @@
+import { Hub, Versions } from './Hub'
 import { TripTools } from './TripTools'
 import { summary, departure, filled } from './routes'
 import { useFleet, locked, event, record } from './fleet'
@@ -5,7 +6,7 @@ import Camioane from './Camioane'
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import './FoaieModel.css'
-import { doc, onSnapshot, writeBatch, getDocFromServer } from 'firebase/firestore'
+import { doc, onSnapshot, writeBatch, serverTimestamp, getDocFromServer } from 'firebase/firestore'
 import { auth, db } from './firebase'
 
 import Foaie from './Foaie'
@@ -80,6 +81,7 @@ function SignModal({ onSave, onClose }) {
   )
 }
 function App({ profil, onBusy }) {
+  const baseSheet = useRef(null)
   const [page, setPage] = useState('acasa')
   const [month, setMonth] = useState(() => {
     const d = new Date()
@@ -126,6 +128,7 @@ function App({ profil, onBusy }) {
 
   useEffect(() => {
     if (!sheetId || !uid) return
+    baseSheet.current = null
     let active = true
     clearTimeout(timerRef.current)
     dirtyRef.current = false
@@ -153,6 +156,7 @@ function App({ profil, onBusy }) {
         if (!timerRef.current) setPending(waiting)
         // Nu suprascriem ceea ce tastează șoferul înainte de sincronizare.
         if (!dirtyRef.current || (!waiting && !timerRef.current)) {
+          baseSheet.current = snapshot.data() || null
           if (snapshot.exists()) {
             const values = snapshot.data().continut || {}
             const normalized = normalize(values)
@@ -197,7 +201,10 @@ function App({ profil, onBusy }) {
       setStatus('Foaia este prea mare pentru sincronizare. Descarcă o copie înainte de a continua.')
       return
     }
+    const prior = baseSheet.current
     const payload = {
+      version: crypto.randomUUID(),
+      base: prior ? prior.version || 'legacy' : 'new',
       ownerUid: uid,
       ownerName: profil?.name || 'Șofer',
       luna: month,
@@ -207,7 +214,9 @@ function App({ profil, onBusy }) {
     // Așteaptă confirmarea serverului prin onSnapshot; offline scrierea rămâne în coadă.
     lastSent.current = values
     const batch = writeBatch(db)
+    if (prior) batch.set(doc(reference, 'versiuni', payload.version), { sheet: prior, at: serverTimestamp() })
     batch.set(reference, payload)
+    baseSheet.current = payload
     event(batch, uid, month + ' · ' + [...changes.current].join(', '))
     changes.current.clear()
     batch.commit().catch((error) => {
@@ -217,7 +226,7 @@ function App({ profil, onBusy }) {
         setPending(false)
       }
       console.error('Eroare salvare foaie:', error)
-      setStatus(`Salvarea a eșuat: ${error.code || error.message}`)
+      setStatus('Conflict sau salvare respinsă. Descarcă modificările și verifică versiunea serverului.')
     })
   }
 
@@ -336,7 +345,20 @@ function App({ profil, onBusy }) {
           </button>
           {!locked(review) && (
             <button
-              onClick={() => {
+              onClick={async () => {
+                let latest
+                try {
+                  latest = (await getDocFromServer(docRef.current)).data() || null
+                } catch {
+                  return setStatus('Nu se poate verifica serverul.')
+                }
+                if (
+                  !confirm(
+                    'Reîncerci salvarea peste versiunea curentă a serverului? Aceasta va rămâne în istoric.',
+                  )
+                )
+                  return
+                baseSheet.current = latest
                 setFailed(null)
                 setPending(true)
                 dirtyRef.current = true
@@ -361,6 +383,7 @@ function App({ profil, onBusy }) {
           </button>
         </div>
       )}
+      {page === 'camioane' && <Hub uid={uid} month={month} km={visible} />}
       {page !== 'sofer' ? (
         <Camioane
           key={uid}
@@ -407,6 +430,11 @@ function App({ profil, onBusy }) {
               )}
             </div>
           )}
+          <Versions
+            id={sheetId}
+            data={visible}
+            restore={canEdit && !pending ? (values) => updateFisa(() => values, 'Restaurare versiune') : null}
+          />
           <TripTools
             key={sheetId}
             month={month}
@@ -435,6 +463,38 @@ function App({ profil, onBusy }) {
           />
         </>
       )}
+      <nav className="driver-nav" aria-label="Navigare șofer">
+        {[
+          ['acasa', 'Acasă'],
+          ['sofer', 'Parcurs'],
+          ['camioane', 'Vehicul'],
+          ['alerts', 'Alerte'],
+          ['account', 'Cont'],
+        ].map(([key, title]) => (
+          <button
+            key={key}
+            aria-current={key === page}
+            onClick={() => {
+              if (key === 'account') {
+                const el = document.querySelector('.password-box')
+                if (el) {
+                  el.open = true
+                  el.scrollIntoView({ block: 'center' })
+                }
+                return
+              }
+              setPage(key === 'alerts' ? 'acasa' : key)
+              requestAnimationFrame(() =>
+                key === 'alerts'
+                  ? document.getElementById('alerts')?.scrollIntoView({ block: 'center' })
+                  : window.scrollTo(0, 0),
+              )
+            }}
+          >
+            {title}
+          </button>
+        ))}
+      </nav>
       {signatureTarget && (
         <SignModal
           onClose={() => setSignatureTarget(null)}

@@ -41,7 +41,9 @@ service cloud.firestore {
       allow create,update: if own() && request.resource.data.ownerUid == request.auth.uid
         && (resource == null || resource.data.ownerUid == request.auth.uid)
         && id == request.auth.uid + '_' + request.resource.data.luna
-        && request.resource.data.keys().hasOnly(['ownerUid','ownerName','luna','numar','continut'])
+        && request.resource.data.keys().hasOnly(['ownerUid','ownerName','luna','numar','continut','version','base'])
+        && request.resource.data.version is string && request.resource.data.version != request.resource.data.base
+        && request.resource.data.base == (resource == null ? 'new' : resource.data.get('version','legacy'))
         && request.resource.data.continut is map
         && (!exists(/databases/$(database)/documents/validariV2/$(id))
           || get(/databases/$(database)/documents/validariV2/$(id)).data.state == 'Returnată');

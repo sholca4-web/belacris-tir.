@@ -1,3 +1,5 @@
+import { Hub, Versions } from './Hub'
+import { download } from './central'
 import { Distribute } from './Mobile'
 import { Accounts, Access } from './Accounts'
 import { useFleet, locked } from './fleet'
@@ -157,6 +159,29 @@ export default function Soferi({ principal }) {
               <Accounts />
               <Distribute />
             </>
+          )}
+          {!people && (
+            <Hub
+              principal={principal}
+              users={users}
+              assignments={assignments.rows}
+              issues={issues.rows}
+              sheets={[...sheets.values()]}
+              waiting={waiting}
+            />
+          )}
+          {principal && !people && loaded.foi && !errors.foi && (
+            <button
+              className="no-print"
+              onClick={() =>
+                download(
+                  new Blob([JSON.stringify([...sheets.values()])], { type: 'application/json' }),
+                  'BELACRIS-foi.json',
+                )
+              }
+            >
+              Descarcă toate foile · JSON
+            </button>
           )}
           <div className="metrics">
             {metrics.map(([label, n]) => (
@@ -335,6 +360,7 @@ export default function Soferi({ principal }) {
               <History uid={selected.ownerUid} />
             </div>
           )}
+          <Versions id={selected.id} data={selected} />
           <Foaie key={selected.id} month={selected.luna} data={normalize(selected.continut)} />
         </section>
       )}

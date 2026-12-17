@@ -50,8 +50,12 @@ function policy(source, uid) {
     .replace('    // REGISTRY', () =>
       fragment.replace('return request.auth != null', "return fleetRoleV2('sofer')"),
     )
-    .replace('    // FLEET', () => read('flota'))
-  if (result === source.trimEnd() || source.trimEnd() === read('access-v1').replace('OWNER_UID', uid))
+    .replace('    // FLEET', () => read('flota') + '\n' + read('central'))
+  if (
+    source.trimEnd() === read('access-v2').replace('OWNER_UID', uid) ||
+    result === source.trimEnd() ||
+    source.trimEnd() === read('access-v1').replace('OWNER_UID', uid)
+  )
     return result
   const old = codeOnly(extend(source))
   const paths = [...old.matchAll(/\bmatch\s+\/([^\s/]+)/g)].map((m) => m[1])

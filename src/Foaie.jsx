@@ -1,3 +1,4 @@
+import { Calendar } from './Calendar'
 import SheetView from './SheetView'
 import { useState } from 'react'
 import { dailySections, dayIndices, dateLabel } from './model'
@@ -157,6 +158,7 @@ export default function Foaie({ data, edit, sign, header, month }) {
           </div>
         </dialog>
       )}
+      <Calendar {...{ day, setDay, dates, data, edit }} />
       <SheetView
         navigation={
           dates.length > 0 && (
@@ -247,7 +249,7 @@ export default function Foaie({ data, edit, sign, header, month }) {
                   const row = data.parcurs[i]
                   const total = totalKilometri(row)
                   return (
-                    <tbody key={i} className={i === length ? 'new-route' : undefined}>
+                    <tbody key={i} data-route={i} className={i === length ? 'new-route' : undefined}>
                       {routeRows(columns, row).map((line, n) => (
                         <tr key={n}>
                           {line.map((c) => (

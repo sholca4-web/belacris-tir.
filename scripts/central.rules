@@ -1,0 +1,42 @@
+    match /vehicule/{plate} {
+      allow read: if viewer() || (fleetRoleV2('sofer') && resource.data.uid == request.auth.uid);
+      allow create,update: if principal() && request.resource.data.uid is string
+        && request.resource.data.state in ['Disponibil','În cursă','Service','Indisponibil'];
+    }
+    function assigned(plate) {
+      return fleetRoleV2('sofer') && get(/databases/$(database)/documents/vehicule/$(plate)).data.uid == request.auth.uid;
+    }
+    match /acteFlota/{id} {
+      allow read: if viewer() || assigned(resource.data.plate);
+      allow create: if (principal() || assigned(request.resource.data.plate))
+        && request.resource.data.plate is string && request.resource.data.category is string && request.resource.data.expiry is string
+        && request.resource.data.at == request.time && request.resource.data.author == request.auth.uid;
+      allow update: if principal() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['archived']);
+      match /fisier/{i} {
+        allow get: if viewer() || assigned(get(/databases/$(database)/documents/acteFlota/$(id)).data.plate);
+        allow create: if i.matches('[0-7]') && request.resource.data.bytes is bytes
+          && request.resource.data.bytes.size() <= 700000
+          && !exists(/databases/$(database)/documents/acteFlota/$(id))
+          && getAfter(/databases/$(database)/documents/acteFlota/$(id)).data.author == request.auth.uid;
+      }
+    }
+    match /costuri/{id} {
+      allow read: if viewer() || fleetOwnerV2(resource.data.uid);
+      allow create: if (principal() || assigned(request.resource.data.plate))
+        && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time
+        && request.resource.data.currency in ['RON','EUR'] && request.resource.data.amount is number
+        && request.resource.data.category is string && request.resource.data.plate is string
+        && request.resource.data.litres is number && request.resource.data.litres >= 0
+        && request.resource.data.price is number && request.resource.data.price >= 0
+        && request.resource.data.amount > 0 && request.resource.data.date is string
+        && request.resource.data.photo is string && request.resource.data.photo.size() < 750000
+        && (request.resource.data.photo == '' || request.resource.data.photo.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'));
+      allow update: if principal() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['archived']);
+    }
+    match /foiParcurs/{id}/versiuni/{version} {
+      allow read: if viewer() || (fleetRoleV2('sofer') && id.matches(request.auth.uid + '_[0-9]{4}-[0-9]{2}'));
+      allow create: if fleetRoleV2('sofer') && request.resource.data.at == request.time
+        && request.resource.data.sheet == get(/databases/$(database)/documents/foiParcurs/$(id)).data
+        && request.resource.data.sheet.ownerUid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/foiParcurs/$(id)).data.version == version;
+    }

@@ -54,10 +54,45 @@ await denied(updateDoc(doc(driver, 'users', key), { role: 'admin' }))
 await denied(setDoc(doc(reviewer, 'alocariV2', key), { truck: 'x', trailers: [], at: serverTimestamp() }))
 const luna = '2026-01',
   id = key + '_' + luna,
-  sheet = { ownerUid: key, luna, continut: {} }
+  sheet = { ownerUid: key, luna, continut: {}, version: 'v1', base: 'new' }
 const ref = (db) => doc(db, 'validariV2', id)
 await getDoc(doc(driver, 'foiParcurs', id))
 await setDoc(doc(driver, 'foiParcurs', id), sheet)
+await denied(setDoc(doc(driver, 'foiParcurs', id), { ...sheet, base: 'new', version: 'competing' }))
+const key2 = key + 'second',
+  second = app(key2)
+await setDoc(doc(admin, 'users', key2), { ...profile, username: key2 })
+const vehicle = doc(admin, 'vehicule', key)
+const act = (user) => doc(user, 'acteFlota', key)
+await setDoc(vehicle, { uid: key, state: 'Disponibil', type: 'TIR' })
+await setDoc(act(driver), {
+  author: key,
+  plate: key,
+  category: 'RCA',
+  expiry: '2030-01-01',
+  at: serverTimestamp(),
+})
+await denied(getDoc(act(second)))
+await denied(updateDoc(doc(reviewer, 'vehicule', key), { uid: key2 }))
+await updateDoc(vehicle, { uid: key2 })
+await denied(getDoc(act(driver)))
+await getDoc(act(second))
+await denied(getDoc(doc(second, 'camioaneSofer', key, 'registru', 'personal')))
+await denied(
+  setDoc(doc(driver, 'costuri', key), {
+    uid: key,
+    plate: key,
+    amount: 1,
+    category: 'Parcare',
+    litres: 0,
+    price: 0,
+    currency: 'EUR',
+    date: '2026-01-01',
+    photo: '',
+    at: serverTimestamp(),
+  }),
+)
+await terminate(second)
 await getDoc(doc(reviewer, 'foiParcurs', id))
 await denied(setDoc(doc(reviewer, 'foiParcurs', id), sheet))
 await setDoc(ref(driver), { uid: key, sheet, state: 'Trimisă', note: '', at: serverTimestamp() })

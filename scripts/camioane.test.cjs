@@ -47,3 +47,13 @@ test('migrare acces principal din ambele versiuni ale registrului', () => {
   assert.throws(() => policy(next, 'alt'))
   assert.throws(() => policy(wrap(other + '\nmatch /foiParcurs/{id} {} match /extra/{id} {}'), 'boss'))
 })
+test('actualizează și versiunea cu gestionarea sesiunilor pentru același titular', () => {
+  const { policy } = require('./camioane.cjs')
+  const prev = require('node:fs')
+    .readFileSync(require('node:path').join(__dirname, 'access-v2.rules'), 'utf8')
+    .replace('OWNER_UID', 'boss')
+  const rules = policy(prev, 'boss')
+  assert.ok(rules.includes('match /vehicule/{plate}'))
+  assert.ok(rules.includes('match /foiParcurs/{id}/versiuni'))
+  assert.throws(() => policy(prev, 'other'))
+})

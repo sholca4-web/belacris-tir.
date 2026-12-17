@@ -11,9 +11,10 @@ import {
   serverTimestamp,
 } from 'firebase/firestore'
 import { db, auth } from './firebase'
-export function useFleet(name, uid) {
+export function useFleet(name, uid, enabled = true) {
   const [result, set] = useState({ rows: [], ready: false })
   useEffect(() => {
+    if (!enabled) return
     const source =
       name === 'jurnalV2'
         ? query(collection(db, name, uid, 'evenimente'), orderBy('at', 'desc'), limit(80))
@@ -24,7 +25,9 @@ export function useFleet(name, uid) {
             : collection(db, name)
     return onSnapshot(
       source,
+      { includeMetadataChanges: true },
       (s) => {
+        if (s.metadata.fromCache && (!uid || ['vehicule', 'costuri'].includes(name))) return
         const docs = s.docs ?? (s.exists() ? [s] : [])
         set({
           ready: true,
@@ -35,7 +38,7 @@ export function useFleet(name, uid) {
       },
       () => set({ rows: [], ready: false, error: 'Registru indisponibil. Verifică accesul Firebase.' }),
     )
-  }, [name, uid])
+  }, [name, uid, enabled])
   return result
 }
 export function event(batch, uid, text) {

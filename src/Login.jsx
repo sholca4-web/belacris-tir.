@@ -1,7 +1,14 @@
 import { Install, Recover, Password, Updates } from './Mobile'
 import { useEffect, useState } from 'react'
 import { sendEmailVerification, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth'
-import { doc, onSnapshot, updateDoc } from 'firebase/firestore'
+import {
+  doc,
+  onSnapshot,
+  updateDoc,
+  waitForPendingWrites,
+  terminate,
+  clearIndexedDbPersistence,
+} from 'firebase/firestore'
 import { auth, db } from './firebase'
 import App from './App'
 import Soferi from './Soferi'
@@ -135,13 +142,40 @@ export default function Login() {
 
   async function deconectare() {
     try {
+      const synced = await Promise.race([
+        waitForPendingWrites(db).then(
+          () => true,
+          () => false,
+        ),
+        new Promise((resolve) => setTimeout(() => resolve(false), 5000)),
+      ])
+      if (!synced) {
+        if (
+          !confirm(
+            'Salvările nu sunt confirmate. Dacă ieși acum, copiile locale rămân pe dispozitiv. Continui?',
+          )
+        )
+          return
+        await signOut(auth)
+        window.location.reload()
+        return
+      }
       await signOut(auth)
+      try {
+        await terminate(db)
+        await clearIndexedDbPersistence(db)
+      } catch {
+        alert(
+          'Sesiunea s-a închis, dar datele locale pot rămâne pe dispozitiv. Închide celelalte file BELACRIS înainte de a schimba contul.',
+        )
+      }
+      window.location.reload()
       setParola('')
       setIdentificator('')
       setShowPassword(false)
     } catch (error) {
       console.error('Deconectare:', error)
-      setEroare('Deconectarea a esuat. Incearca din nou.')
+      alert('Verifică sincronizarea înainte de deconectare.')
     }
   }
 

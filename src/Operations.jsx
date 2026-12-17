@@ -1,3 +1,4 @@
+import { assign, photo } from './central'
 import { approve } from './fleet'
 import { useState } from 'react'
 import { useFleet, record } from './fleet'
@@ -51,16 +52,10 @@ export function Assignment({ user, value }) {
       return set('Verifică numerele de înmatriculare.')
     set('Se salvează…')
     try {
-      await record(
-        'alocariV2',
-        user.id,
-        { truck, trailers },
-        user.id,
-        truck ? 'Alocare: ' + [truck, ...trailers].join(', ') : 'Alocare retrasă',
-      )
+      await assign(user.id, truck, trailers)
       set('Salvat')
-    } catch {
-      set(failure)
+    } catch (err) {
+      set(err.code ? failure : err.message)
     }
   }
   return (
@@ -82,21 +77,6 @@ export function Assignment({ user, value }) {
       <History uid={user.id} />
     </details>
   )
-}
-async function photo(file) {
-  if (!file?.size) return ''
-  if (!file.type.startsWith('image/') || file.size > 15000000)
-    throw Error('Alege o fotografie de maximum 15 MB.')
-  const img = await createImageBitmap(file)
-  const canvas = document.createElement('canvas')
-  const scale = Math.min(1, 1050 / Math.max(img.width, img.height))
-  canvas.width = img.width * scale
-  canvas.height = img.height * scale
-  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
-  img.close()
-  const jpg = canvas.toDataURL('image/jpeg', 0.72)
-  if (jpg.length >= 750000) throw Error('Alege o fotografie mai mică.')
-  return jpg
 }
 export function Issues({ readonly, uid, name, vehicles = [], issues }) {
   const [busy, setBusy] = useState(false),
