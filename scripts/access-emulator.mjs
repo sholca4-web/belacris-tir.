@@ -33,7 +33,9 @@ import assert from 'node:assert/strict'
 setLogLevel('silent')
 const app = (uid) => {
   const db = getFirestore(initializeApp({ projectId: 'demo-belacris' }, uid))
-  connectFirestoreEmulator(db, '127.0.0.1', 8097, { mockUserToken: { sub: uid, email_verified: true } })
+  connectFirestoreEmulator(db, '127.0.0.1', 8097, {
+    mockUserToken: { sub: uid, auth_time: 1700000000, email_verified: true },
+  })
   return db
 }
 const admin = app('boss'),
@@ -65,7 +67,13 @@ await denied(updateDoc(ref(reviewer), { ...approval, note: 'x' }))
 await denied(updateDoc(ref(driver), approval))
 await updateDoc(ref(reviewer), approval)
 await denied(updateDoc(doc(driver, 'foiParcurs', id), { continut: { a: 1 } }))
-await updateDoc(doc(admin, 'users', rev), { active: false })
+await denied(updateDoc(doc(admin, 'users', rev), { role: 'principal', endedAt: serverTimestamp() }))
+await updateDoc(doc(admin, 'users', rev), { name: 'Revizor' })
+await denied(updateDoc(doc(reviewer, 'users', rev), { lastAuth: 9999999999 }))
+await updateDoc(doc(admin, 'users', rev), { endedAt: serverTimestamp() })
+await denied(getDoc(ref(reviewer)))
+await updateDoc(doc(admin, 'users', rev), { role: 'sofer', endedAt: serverTimestamp() })
+await updateDoc(doc(admin, 'users', rev), { active: false, endedAt: serverTimestamp() })
 await denied(getDoc(ref(reviewer)))
 await Promise.all([driver, admin, reviewer].map(terminate))
 console.log('Access checks OK')

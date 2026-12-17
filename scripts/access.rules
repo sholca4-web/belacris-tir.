@@ -1,6 +1,9 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function fresh(profile) {
+      return !('endedAt' in profile) || request.auth.token.auth_time * 1000 > profile.endedAt.toMillis();
+    }
     function principal() {
       return request.auth != null && request.auth.uid == 'OWNER_UID' && request.auth.token.email_verified == true && fleetRoleV2('principal');
     }
@@ -8,16 +11,26 @@ service cloud.firestore {
       return principal() || fleetRoleV2('admin');
     }
     match /users/{uid} {
-      allow get: if request.auth != null && (request.auth.uid == uid || principal());
+      allow get: if request.auth != null && ((request.auth.uid == uid && fresh(resource.data)) || principal());
       allow list: if principal();
       allow create: if principal() && uid != request.auth.uid
         && request.resource.data.keys().hasOnly(['username','name','active','role'])
         && request.resource.data.username.matches('[a-z0-9_-]{3,30}')
         && request.resource.data.name is string && request.resource.data.name.size() <= 100
         && request.resource.data.role in ['sofer','admin'] && request.resource.data.active == true;
-      allow update: if principal() && uid != request.auth.uid && resource.data.role in ['sofer','admin']
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
-        && request.resource.data.active is bool;
+      function edited() {
+        let v = request.resource.data;
+        let changed = v.diff(resource.data).affectedKeys();
+        return changed.hasOnly(['active','endedAt','name','role'])
+          && v.active is bool && v.role in ['sofer','admin']
+          && (!changed.hasAny(['name']) || (v.name is string && v.name.size() > 0 && v.name.size() <= 100))
+          && (!changed.hasAny(['role','endedAt','active']) || v.endedAt == request.time);
+      }
+      allow update: if principal() && uid != request.auth.uid && resource.data.role in ['sofer','admin'] && edited();
+      allow update: if request.auth != null && request.auth.uid == uid && resource.data.active && fresh(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastAuth'])
+        && request.resource.data.lastAuth == request.auth.token.auth_time
+        && request.resource.data.lastAuth > resource.data.get('lastAuth',0);
     }
     match /foiParcurs/{id} {
       function own() {

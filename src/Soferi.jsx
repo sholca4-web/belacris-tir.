@@ -1,3 +1,4 @@
+import { Distribute } from './Mobile'
 import { Accounts, Access } from './Accounts'
 import { useFleet, locked } from './fleet'
 import { Assignment, Review, Issues, History } from './Operations'
@@ -98,7 +99,7 @@ export default function Soferi({ principal }) {
         (a.ownerName || '').localeCompare(b.ownerName || '', 'ro'),
     )
   const drivers = users
-    .filter((u) => clean(u.name).includes(search))
+    .filter((u) => clean(u.name).includes(search) || clean(u.username).includes(search))
     .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ro'))
   const stats = matching.map((f) => {
     const routes = Array.isArray(f.continut?.parcurs) ? f.continut.parcurs : []
@@ -117,7 +118,7 @@ export default function Soferi({ principal }) {
     ? [
         ['Conturi', drivers.length],
         ['Șoferi activi', drivers.filter((u) => u.active && u.role === 'sofer').length],
-        ['Administratori', drivers.filter((u) => u.role === 'admin').length],
+        ['Administratori', drivers.filter((u) => ['principal', 'admin'].includes(u.role)).length],
         ['Conturi inactive', drivers.filter((u) => !u.active).length],
       ]
     : [
@@ -151,7 +152,12 @@ export default function Soferi({ principal }) {
               ))}
             </div>
           </div>
-          {principal && people && <Accounts />}
+          {principal && people && (
+            <>
+              <Accounts />
+              <Distribute />
+            </>
+          )}
           <div className="metrics">
             {metrics.map(([label, n]) => (
               <div key={label}>
@@ -183,7 +189,7 @@ export default function Soferi({ principal }) {
               <input
                 type="search"
                 aria-label="Caută"
-                placeholder={people ? 'Caută după nume' : 'Caută șofer sau camion'}
+                placeholder={people ? 'Nume sau utilizator' : 'Caută șofer sau camion'}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -256,7 +262,11 @@ export default function Soferi({ principal }) {
                               </span>
                             </td>
                             <td>
-                              <Access user={u} />
+                              <div>
+                                Ultima autentificare ·{' '}
+                                {u.lastAuth ? new Date(u.lastAuth * 1000).toLocaleString('ro-RO') : '—'}
+                              </div>
+                              <Access key={u.name + '-' + u.role} user={u} />
                               {u.role === 'sofer' && assignments.ready && (
                                 <Assignment user={u} value={assignments.rows.find((a) => a.id === u.id)} />
                               )}

@@ -6,7 +6,7 @@ import {
   createUserWithEmailAndPassword,
   deleteUser,
 } from 'firebase/auth'
-import { doc, setDoc, updateDoc } from 'firebase/firestore'
+import { doc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore'
 import { auth, db } from './firebase'
 
 export function Accounts() {
@@ -105,23 +105,74 @@ export function Accounts() {
 export function Access({ user }) {
   const [msg, set] = useState('')
   if (user.id === auth.currentUser.uid || !['admin', 'sofer'].includes(user.role)) return null
-  async function change() {
-    const action = user.active ? 'Suspendă' : 'Reactivează'
-    if (!confirm(action + ' accesul pentru ' + user.name + '?')) return
+  const busy = msg === 'Se salvează…'
+  async function change(data, label) {
+    if (!navigator.onLine) return set('Verifică internetul.')
+    if (!confirm(label + ' · ' + user.name + '?')) return
     set('Se salvează…')
     try {
-      await updateDoc(doc(db, 'users', user.id), { active: !user.active })
-      set('')
+      await updateDoc(doc(db, 'users', user.id), data)
+      set('Modificare salvată.')
     } catch {
       set('Modificarea nu a fost salvată.')
     }
   }
+  function edit(e) {
+    e.preventDefault()
+    const values = new FormData(e.target),
+      name = values.get('name').trim(),
+      role = values.get('role')
+    if (!name) return set('Completează numele.')
+    if (role !== user.role)
+      return change(
+        { name, role, endedAt: serverTimestamp() },
+        'Schimbi rolul în ' +
+          (role === 'admin' ? 'administrator cu acces la toate foile' : 'șofer') +
+          ' și închizi sesiunile',
+      )
+    if (name !== user.name) return change({ name }, 'Salvezi numele')
+  }
   return (
-    <div>
-      <button disabled={msg === 'Se salvează…'} onClick={change}>
-        {user.active ? 'Suspendă accesul' : 'Reactivează accesul'}
-      </button>{' '}
-      {msg}
+    <div className="ops">
+      <details>
+        <summary>Configurează contul</summary>
+        <form onSubmit={edit}>
+          <label>
+            Nume complet
+            <input name="name" required maxLength={100} defaultValue={user.name} />
+          </label>
+          <label>
+            Rol
+            <select name="role" defaultValue={user.role}>
+              <option value="sofer">Șofer</option>
+              <option value="admin">Administrator · aprobare</option>
+            </select>
+          </label>
+          <button disabled={busy}>Salvează profilul</button>
+        </form>
+        <div className="opline">
+          {user.active && (
+            <button
+              disabled={busy}
+              onClick={() => change({ endedAt: serverTimestamp() }, 'Închizi sesiunile BELACRIS pentru')}
+            >
+              Deconectează
+            </button>
+          )}
+          <button
+            disabled={busy}
+            onClick={() =>
+              change(
+                { active: !user.active, endedAt: serverTimestamp() },
+                user.active ? 'Suspendă accesul pentru' : 'Reactivează accesul pentru',
+              )
+            }
+          >
+            {user.active ? 'Suspendă accesul' : 'Reactivează accesul'}
+          </button>
+        </div>
+      </details>
+      <div role="status">{msg}</div>
     </div>
   )
 }

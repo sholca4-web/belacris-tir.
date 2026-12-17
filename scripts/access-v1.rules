@@ -1,0 +1,110 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function principal() {
+      return request.auth != null && request.auth.uid == 'OWNER_UID' && request.auth.token.email_verified == true && fleetRoleV2('principal');
+    }
+    function viewer() {
+      return principal() || fleetRoleV2('admin');
+    }
+    match /users/{uid} {
+      allow get: if request.auth != null && (request.auth.uid == uid || principal());
+      allow list: if principal();
+      allow create: if principal() && uid != request.auth.uid
+        && request.resource.data.keys().hasOnly(['username','name','active','role'])
+        && request.resource.data.username.matches('[a-z0-9_-]{3,30}')
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && request.resource.data.role in ['sofer','admin'] && request.resource.data.active == true;
+      allow update: if principal() && uid != request.auth.uid && resource.data.role in ['sofer','admin']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
+        && request.resource.data.active is bool;
+    }
+    match /foiParcurs/{id} {
+      function own() {
+        return fleetRoleV2('sofer') && id.matches(request.auth.uid + '_[0-9]{4}-[0-9]{2}');
+      }
+      allow list: if viewer();
+      allow get: if viewer() || (own() && (resource == null || resource.data.ownerUid == request.auth.uid));
+      allow create,update: if own() && request.resource.data.ownerUid == request.auth.uid
+        && (resource == null || resource.data.ownerUid == request.auth.uid)
+        && id == request.auth.uid + '_' + request.resource.data.luna
+        && request.resource.data.keys().hasOnly(['ownerUid','ownerName','luna','numar','continut'])
+        && request.resource.data.continut is map
+        && (!exists(/databases/$(database)/documents/validariV2/$(id))
+          || get(/databases/$(database)/documents/validariV2/$(id)).data.state == 'Returnată');
+    }
+    match /camioaneSofer/{uid}/registru/{item} {
+      function titular() {
+        return request.auth != null && request.auth.uid == uid
+          && get(/databases/$(database)/documents/users/$(uid)).data.active == true
+          && get(/databases/$(database)/documents/users/$(uid)).data.role == 'sofer';
+      }
+      allow read: if titular();
+      allow create, update: if titular()
+        && request.resource.data.kind in ['camion', 'entry']
+        && (request.resource.data.kind == 'camion'
+          ? request.resource.data.plate is string
+          : request.resource.data.truck is string);
+      match /fisier/{part} {
+        allow get, delete: if titular();
+        allow create, update: if titular() && part.matches('[0-7]')
+          && request.resource.data.keys().hasOnly(['bytes'])
+          && request.resource.data.bytes is bytes
+          && request.resource.data.bytes.size() <= 700000;
+      }
+    }
+    function fleetRoleV2(role) {
+      return request.auth != null
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    }
+    function fleetOwnerV2(uid) {
+      return fleetRoleV2('sofer') && request.auth.uid == uid;
+    }
+    match /alocariV2/{uid} {
+      allow get: if fleetOwnerV2(uid) || viewer();
+      allow list: if viewer();
+      allow create, update: if principal() && request.resource.data.truck is string
+        && request.resource.data.trailers is list && request.resource.data.at == request.time;
+    }
+    match /incidenteV2/{id} {
+      allow read: if viewer() || fleetOwnerV2(resource.data.uid);
+      allow create: if fleetOwnerV2(request.resource.data.uid)
+        && request.resource.data.keys().hasOnly(['plate','uid','name','km','problem','priority','state','photo','at'])
+        && request.resource.data.name is string && request.resource.data.plate is string
+        && request.resource.data.km is string && request.resource.data.problem is string
+        && request.resource.data.problem.size() <= 1500 && request.resource.data.priority in ['Urgentă','Normală']
+        && request.resource.data.state == 'Raportată' && request.resource.data.at == request.time
+        && request.resource.data.photo is string && request.resource.data.photo.size() < 750000
+        && (request.resource.data.photo == '' || request.resource.data.photo.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'));
+      allow update: if principal()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','at','note'])
+        && request.resource.data.state in ['Raportată','În lucru','Rezolvată'] && request.resource.data.at == request.time;
+    }
+    match /validariV2/{id} {
+      function submission() {
+        let v = request.resource.data;
+        let sheet = get(/databases/$(database)/documents/foiParcurs/$(id)).data;
+        return fleetOwnerV2(v.uid) && v.state == 'Trimisă' && v.at == request.time
+          && v.note == '' && v.keys().hasOnly(['uid','sheet','state','note','at'])
+          && sheet.ownerUid == v.uid && v.sheet == sheet && id == v.uid + '_' + sheet.luna;
+      }
+      allow read: if viewer() || fleetOwnerV2(resource.data.uid);
+      allow create: if submission();
+      allow update: if (fleetRoleV2('admin') && resource.data.uid != request.auth.uid
+        && resource.data.state == 'Trimisă' && request.resource.data.state == 'Aprobată'
+        && request.resource.data.at == request.time && request.resource.data.approvedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','at','approvedBy'])) ||
+        (resource.data.state == 'Returnată' && submission()) ||
+        (principal() && resource.data.state == 'Trimisă'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','at','note'])
+        && request.resource.data.state in ['Aprobată','Returnată'] && request.resource.data.at == request.time);
+    }
+    match /jurnalV2/{uid}/evenimente/{event} {
+      allow read: if viewer() || fleetOwnerV2(uid);
+      allow create: if (principal() || fleetOwnerV2(uid))
+        && request.resource.data.actor == request.auth.uid && request.resource.data.at == request.time
+        && request.resource.data.text is string && request.resource.data.text.size() < 512;
+    }
+  }
+}

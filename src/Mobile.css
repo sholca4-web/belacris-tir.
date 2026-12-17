@@ -1,0 +1,35 @@
+.mobile-help {
+  text-align: center;
+  color: #164450;
+  font: 500 14px/1.5 system-ui;
+  margin-top: 8px;
+}
+.mobile-help button {
+  background: transparent;
+  color: #00675e;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  padding: 9px;
+}
+.share-grid {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.share-grid a {
+  color: inherit;
+  text-decoration: underline;
+  font-weight: 600;
+}
+.password-box.ops {
+  max-width: 1180px;
+  margin: 10px auto;
+  padding: 10px 16px;
+}
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

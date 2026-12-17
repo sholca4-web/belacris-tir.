@@ -47,9 +47,12 @@ function policy(source, uid) {
   const read = (name) => fs.readFileSync(path.join(__dirname, name + '.rules'), 'utf8').trimEnd()
   const result = read('access')
     .replace('OWNER_UID', uid)
-    .replace('    // REGISTRY', () => fragment)
+    .replace('    // REGISTRY', () =>
+      fragment.replace('return request.auth != null', "return fleetRoleV2('sofer')"),
+    )
     .replace('    // FLEET', () => read('flota'))
-  if (result === source.trimEnd()) return result
+  if (result === source.trimEnd() || source.trimEnd() === read('access-v1').replace('OWNER_UID', uid))
+    return result
   const old = codeOnly(extend(source))
   const paths = [...old.matchAll(/\bmatch\s+\/([^\s/]+)/g)].map((m) => m[1])
   if (

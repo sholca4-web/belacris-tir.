@@ -1,6 +1,7 @@
+import { Install, Recover, Password, Updates } from './Mobile'
 import { useEffect, useState } from 'react'
 import { sendEmailVerification, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth'
-import { doc, onSnapshot } from 'firebase/firestore'
+import { doc, onSnapshot, updateDoc } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import App from './App'
 import Soferi from './Soferi'
@@ -56,10 +57,13 @@ export default function Login() {
         if (activ) {
           setProfil(null)
           setChecking(false)
-          setEroare('Acces indisponibil. Verifică profilul și conexiunea.')
+          setEroare(
+            'Sesiune închisă sau acces suspendat. Autentifică-te din nou ori contactează administratorul.',
+          )
           signOut(auth)
         }
       }
+      let recorded = false
       stop = onSnapshot(
         doc(db, 'users', utilizator.uid),
         { includeMetadataChanges: true },
@@ -79,6 +83,16 @@ export default function Login() {
               .catch(() => setEroare('Verifică mesajele primite sau încearcă din nou mai târziu.'))
               .finally(() => signOut(auth))
             return
+          }
+          if (!recorded && !snap.metadata.fromCache) {
+            recorded = true
+            utilizator
+              .getIdTokenResult?.()
+              .then(({ claims }) => {
+                if (claims.auth_time > (date.lastAuth || 0))
+                  return updateDoc(snap.ref, { lastAuth: claims.auth_time })
+              })
+              .catch(() => {})
           }
           setUser(utilizator)
           setProfil(date)
@@ -107,7 +121,13 @@ export default function Login() {
       await signInWithEmailAndPassword(auth, identificatorFirebase(identificator), parola)
     } catch (error) {
       console.error('Autentificare Firebase:', error.code)
-      setEroare('Utilizatorul sau parola sunt incorecte. Verifica datele si incearca din nou.')
+      setEroare(
+        error.code === 'auth/too-many-requests'
+          ? 'Prea multe încercări. Încearcă mai târziu.'
+          : error.code === 'auth/network-request-failed'
+            ? 'Verifică accesul la internet.'
+            : 'Verifică utilizatorul și parola sau folosește recuperarea contului.',
+      )
     } finally {
       setSending(false)
     }
@@ -176,6 +196,8 @@ export default function Login() {
             Deconectare
           </button>
         </div>
+        <Updates busy={busySheet} />
+        <Password key={user.uid} busy={busySheet} />
         {profil.role !== 'sofer' ? (
           <Soferi key={profil.role} principal={profil.role === 'principal'} />
         ) : (
@@ -248,6 +270,8 @@ export default function Login() {
           </button>
         </form>
 
+        <Recover login={identificator} />
+        <Install />
         <div className="belacris-login__footer">
           <span aria-hidden="true">●</span> Acces pentru șoferi și administrator
         </div>
