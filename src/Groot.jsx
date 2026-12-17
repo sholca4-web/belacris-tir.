@@ -11,7 +11,7 @@ export default function Groot({ day, ...data }) {
   return (
     <section className="ops no-print groot" aria-label="Groot">
       <div className="opline">
-        <GrootAvatar owner={!!data.users} />
+        <GrootAvatar />
         <strong>Groot</strong>
         <small>{mode === 'on' ? 'Activ · doar citire' : 'Oprit'}</small>
         {mode === 'off' ? (

@@ -38,18 +38,7 @@
 .groot.ops .opline button.groot-avatar[aria-pressed='true'] {
   cursor: zoom-out;
 }
-.groot-avatar svg {
+.groot-avatar img {
   display: block;
   filter: drop-shadow(0 3px 4px #102e3530);
-}
-.groot-photo {
-  max-width: 100%;
-  display: grid;
-  justify-items: center;
-}
-.groot-photo summary {
-  font-size: 12px;
-}
-.groot-photo input {
-  max-width: 210px;
 }

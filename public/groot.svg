@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 304" width="220" height="304">
+<title>Groot în ghiveci</title>
+<defs>
+ <linearGradient id="pot"><stop stop-color="#65727b"/><stop offset=".23" stop-color="#c1cdd4"/><stop offset=".56" stop-color="#f8fcff"/><stop offset="1" stop-color="#8998a1"/></linearGradient>
+ <linearGradient id="wood" x2="1" y2=".2"><stop stop-color="#7d4626"/><stop offset=".36" stop-color="#d4924e"/><stop offset=".7" stop-color="#edb96e"/><stop offset="1" stop-color="#9f5c2e"/></linearGradient>
+ <radialGradient id="face" cx=".62" cy=".35" r=".72"><stop stop-color="#ffd895"/><stop offset=".64" stop-color="#dda05e"/><stop offset="1" stop-color="#975032"/></radialGradient>
+ <radialGradient id="eye" cy=".23" r=".8"><stop stop-color="#442819"/><stop offset=".62" stop-color="#160f0c"/><stop offset="1" stop-color="#774121"/></radialGradient>
+ <g id="eyes"><ellipse rx="12" ry="14" cy="1" fill="#6c3e22"/><ellipse rx="10.5" ry="12" fill="url(#eye)"/><circle cx="-3" cy="-5" r="3.6" fill="white"/><circle cx="4" cy="4" r="1.5" fill="#ffefc0"/></g>
+</defs>
+<g stroke-linecap="round" stroke-linejoin="round" stroke-width="4" stroke="#432716">
+<path fill="url(#pot)" stroke="#37434b" d="M47 214L61 282C63 302 158 302 160 282L174 214Z"/>
+<path fill="#46525b" opacity=".35" stroke="none" d="M51 222Q111 237 170 222L168 233Q110 245 54 233Z"/>
+<path fill="url(#pot)" stroke="#37434b" d="M43 207V221C48 235 173 235 177 221V207Z"/>
+<ellipse cx="110" cy="207" rx="67" ry="10" fill="#d4e0e6" stroke="#37434b"/>
+<ellipse cx="110" cy="208" rx="59" ry="6.8" fill="#55321f" stroke="none"/>
+<path d="M59 223Q91 230 133 226M75 240L82 279" stroke="#fff" opacity=".7" fill="none"/>
+<path d="M91 125Q84 118 68 118Q44 117 36 94L30 78L23 73L18 60Q21 55 25 62L29 67L27 50Q28 44 33 49L36 62L39 49Q45 44 45 52L43 66L51 59Q57 59 54 65L43 79L49 91L54 89Q54 103 72 102L86 103Z" fill="url(#wood)"/>
+<path d="M105 128Q117 116 139 125L155 127L158 122L161 125L174 118L179 106Q184 101 185 109L184 115L193 106Q200 105 197 112L190 120L204 117Q211 119 206 124L193 129L201 133Q204 139 195 138L177 133Q155 149 130 140L115 139Z" fill="url(#wood)"/>
+<path d="M91 84L114 95Q93 111 115 131Q151 164 129 186Q126 197 149 208Q114 215 72 209Q99 196 98 184C116 154 72 145 79 113Z" fill="url(#wood)"/>
+<g fill="none" stroke="#844522" stroke-width="3">
+<path d="M96 105Q75 132 108 146Q137 164 116 192L133 209M91 207Q111 193 111 176Q111 159 99 154M106 211Q137 167 105 140Q90 126 100 115"/>
+<path d="M35 72Q41 110 67 111M81 109L66 107M129 132Q154 140 178 125M184 126L192 125"/>
+</g>
+<path d="M89 119Q87 132 108 141M119 150Q139 166 122 187M99 205L107 194M44 84L47 94M136 130L151 132" fill="none" stroke="#ffda91" stroke-width="3"/>
+<g transform="rotate(12 116 61)">
+<path d="M64 59L61 36L67 37L67 22L76 15L86 32L87 12L100 9L111 25L118 6L129 7L139 26L149 12L159 17L158 35L166 31L170 49L165 75Q160 104 123 111Q91 115 71 89Z" fill="url(#face)"/>
+<path d="M68 33L77 54L81 35L76 18L86 32L90 22L98 44L101 12L112 27L110 52L121 27L128 10L137 35L146 44L153 19L156 46L165 36L163 60L157 84Q163 73 165 49L156 58L146 48L140 52L130 28L122 42L111 56L100 51L96 42L84 54L81 63L72 77Z" fill="#935126" stroke="none" opacity=".4"/>
+<path d="M76 22L83 43M94 17L98 36M105 24L108 42M123 12L117 31M130 24L134 41M151 23L145 39M162 46L157 56M74 67L79 82L95 96M154 80L143 95L125 105M85 88L96 92M105 101L114 104" stroke="#945126" stroke-width="2.6" fill="none"/>
+<path d="M90 14L99 12L105 20M120 10L127 10L131 19M150 17L156 20M87 49L94 45M117 47L124 37" stroke="#ffe0a2" stroke-width="3.5" fill="none"/>
+<use href="#eyes" x="94" y="69"/><use href="#eyes" x="140" y="67"/>
+<path d="M105 85Q117 92 131 83Q121 104 105 85Z" fill="#532419" stroke-width="2.5"/>
+<path d="M114 92Q118 90 123 91" stroke="#f68b79" stroke-width="2.5"/>
+<path d="M84 55L94 51M134 50L145 52" stroke="#774223" stroke-width="3"/>
+</g>
+<g fill="#8fc944" stroke="#38572c" stroke-width="2.5">
+<path d="M53 94Q52 78 67 80Q68 89 53 94M155 129Q141 121 150 111Q162 116 155 129M103 172Q83 171 84 157Q101 156 103 172M130 190Q134 173 147 180Q144 193 130 190M88 30Q68 28 71 13Q85 14 88 30"/>
+</g></g></svg>
