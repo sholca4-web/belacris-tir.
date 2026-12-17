@@ -1,13 +1,25 @@
 import { Calendar } from './Calendar'
 import SheetView from './SheetView'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { dailySections, dayIndices, dateLabel } from './model'
 import { tables, totalKilometri, routeRows, routeHeading } from './model'
 import './FoaieModel.css'
 
-export default function Foaie({ data, edit, sign, header, month }) {
+export default function Foaie({ data, edit, sign, header, month, initialDay = '' }) {
   const [picker, setPicker] = useState(null)
-  const [day, setDay] = useState('')
+  const [day, setDay] = useState(initialDay)
+  const [firstRows] = useState(data.parcurs)
+  useEffect(() => {
+    if (!initialDay) return
+    const index = dayIndices(firstRows, initialDay)[0]
+    if (!firstRows[index]?.data) return
+    const frame = requestAnimationFrame(() => {
+      const row = document.querySelector('[data-route="' + index + '"]')
+      row?.scrollIntoView({ block: 'center', inline: 'nearest' })
+      row?.animate([{ background: '#f3ce56' }, { background: 'transparent' }], 1800)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [initialDay, firstRows])
   const [year, number] = (month || '').split('-')
   const count = new Date(+year, +number, 0).getDate()
   const dates = Array.from({ length: count }, (_, i) => month + '-' + String(i + 1).padStart(2, '0'))

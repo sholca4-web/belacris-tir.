@@ -23,6 +23,7 @@ export default function Soferi({ principal }) {
   const [users, setUsers] = useState([])
   const [foi, setFoi] = useState([])
   const [selectedId, setSelectedId] = useState(null)
+  const [focusDate, focus] = useState('')
   const [exportError, setExportError] = useState('')
   const [exporting, setExporting] = useState(false)
   async function downloadWord(sheet) {
@@ -188,7 +189,16 @@ export default function Soferi({ principal }) {
             <Hub
               localData={
                 loaded.foi && !errors.foi && reviews.ready && (!principal || (loaded.users && !errors.users))
-                  ? { costs: reporting ? costs : null, issues }
+                  ? {
+                      costs: reporting ? costs : null,
+                      issues,
+                      onSheet: (id, date) => {
+                        focus(date || '')
+                        setSelectedId(id)
+                        setFinance(false)
+                        window.scrollTo(0, 0)
+                      },
+                    }
                   : null
               }
               principal={principal}
@@ -374,7 +384,14 @@ export default function Soferi({ principal }) {
               <button disabled={exporting} onClick={() => downloadWord(selected)}>
                 {exporting ? 'Se pregătește...' : 'Word · luna întreagă'}
               </button>
-              <button onClick={() => setSelectedId(null)}>Închide</button>
+              <button
+                onClick={() => {
+                  focus('')
+                  setSelectedId(null)
+                }}
+              >
+                Închide
+              </button>
             </div>
           </div>
           {principal && (
@@ -382,7 +399,10 @@ export default function Soferi({ principal }) {
               key={'remove-' + selected.id}
               sheet={selected}
               review={reviewMap.get(selected.id)}
-              close={() => setSelectedId(null)}
+              close={() => {
+                focus('')
+                setSelectedId(null)
+              }}
             />
           )}
           {exportError && (
@@ -404,7 +424,12 @@ export default function Soferi({ principal }) {
             principal={principal}
             locked={locked(reviewMap.get(selected.id))}
           />
-          <Foaie key={selected.id} month={selected.luna} data={normalize(selected.continut)} />
+          <Foaie
+            initialDay={focusDate}
+            key={selected.id}
+            month={selected.luna}
+            data={normalize(selected.continut)}
+          />
         </section>
       )}
     </main>

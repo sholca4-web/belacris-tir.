@@ -232,7 +232,15 @@ function Dashboard({ list, users, assignments, issues, sheets, waiting, principa
   return (
     <>
       {localData && (
-        <Groot {...localData} day={today()} sheets={sheets} users={principal ? users : null} docs={docs} />
+        <Groot
+          {...localData}
+          assignments={assignments}
+          waiting={waiting}
+          day={today()}
+          sheets={sheets}
+          users={principal ? users : null}
+          docs={docs}
+        />
       )}
       <h3>Activitate · {current}</h3>
       {docs.error && <p role="alert">{docs.error}</p>}
