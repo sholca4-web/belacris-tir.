@@ -48,6 +48,7 @@ export function answer(question, { sheets, users, docs, issues, costs, month, da
   if (!month) return ['Selectează o lună.']
   const current = sheets.filter((s) => s.luna === month)
   if (/fara foi|nu .*complet|lipsesc|fara curs/.test(q)) {
+    if (!users) return ['Verificarea tuturor conturilor este disponibilă doar administratorului principal.']
     const list = users.filter(
       (u) =>
         u.active &&

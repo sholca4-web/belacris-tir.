@@ -44,3 +44,8 @@ test('Groot nu inventează date și nu execută acțiuni', () => {
   assert.match(answer('cheltuieli', { ...data, costs: null })[0], /Deschide/)
   assert.match(answer('bonuri duplicate', { ...data, costs: { ready: true, rows: [fuel, fuel] } })[1], /^2 ×/)
 })
+test('administratorul secundar poate analiza foile, fără lista utilizatorilor', () => {
+  const limited = { ...data, users: null }
+  assert.match(answer('Șoferi fără foi', limited)[0], /administratorului principal/)
+  assert.match(answer('raport lunar', limited)[0], /100 km/)
+})

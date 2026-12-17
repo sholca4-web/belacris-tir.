@@ -231,8 +231,8 @@ function Dashboard({ list, users, assignments, issues, sheets, waiting, principa
   const alerts = docs.rows.filter(due)
   return (
     <>
-      {principal && localData && (
-        <Groot {...localData} day={today()} sheets={sheets} users={users} docs={docs} />
+      {localData && (
+        <Groot {...localData} day={today()} sheets={sheets} users={principal ? users : null} docs={docs} />
       )}
       <h3>Activitate · {current}</h3>
       {docs.error && <p role="alert">{docs.error}</p>}

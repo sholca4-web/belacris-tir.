@@ -187,7 +187,7 @@ export default function Soferi({ principal }) {
           {!people && (
             <Hub
               localData={
-                principal && loaded.foi && loaded.users && !errors.users && !errors.foi && reviews.ready
+                loaded.foi && !errors.foi && reviews.ready && (!principal || (loaded.users && !errors.users))
                   ? { costs: reporting ? costs : null, issues }
                   : null
               }

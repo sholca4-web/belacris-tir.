@@ -1,3 +1,4 @@
+import GrootAvatar from './GrootAvatar'
 import { useEffect, useState } from 'react'
 import { answer, topics } from './groot'
 import './Groot.css'
@@ -10,6 +11,7 @@ export default function Groot({ day, ...data }) {
   return (
     <section className="ops no-print groot" aria-label="Groot">
       <div className="opline">
+        <GrootAvatar owner={!!data.users} />
         <strong>Groot</strong>
         <small>{mode === 'on' ? 'Activ · doar citire' : 'Oprit'}</small>
         {mode === 'off' ? (
@@ -80,11 +82,13 @@ function Local({ day, data, setMode }) {
         calculate pentru azi.
       </p>
       <div className="opline">
-        {topics.map((t) => (
-          <button key={t} aria-pressed={t === question} onClick={() => ask(t)}>
-            {t}
-          </button>
-        ))}
+        {topics
+          .filter((t) => data.users || t !== 'Șoferi fără foi')
+          .map((t) => (
+            <button key={t} aria-pressed={t === question} onClick={() => ask(t)}>
+              {t}
+            </button>
+          ))}
       </div>
       <form
         onSubmit={(e) => {
