@@ -1,4 +1,7 @@
-import { Hub, Versions } from './Hub'
+import { Hub } from './Hub'
+import { Archive, Versions } from './Archive'
+import { News } from './News'
+import { Reports } from './Reports'
 import { download } from './central'
 import { Distribute } from './Mobile'
 import { Accounts, Access } from './Accounts'
@@ -154,6 +157,13 @@ export default function Soferi({ principal }) {
               ))}
             </div>
           </div>
+          <News principal={principal} users={users} />
+          {!people && loaded.foi && !errors.foi && (
+            <>
+              <Archive principal={principal} sheets={[...sheets.values()]} select={setSelectedId} />
+              <Reports sheets={[...sheets.values()]} />
+            </>
+          )}
           {principal && people && (
             <>
               <Accounts />
@@ -360,7 +370,12 @@ export default function Soferi({ principal }) {
               <History uid={selected.ownerUid} />
             </div>
           )}
-          <Versions id={selected.id} data={selected} />
+          <Versions
+            key={'versions-' + selected.id}
+            data={selected}
+            principal={principal}
+            locked={locked(reviewMap.get(selected.id))}
+          />
           <Foaie key={selected.id} month={selected.luna} data={normalize(selected.continut)} />
         </section>
       )}

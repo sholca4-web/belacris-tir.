@@ -1,0 +1,31 @@
+.finance .trend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.finance meter {
+  width: 45%;
+  height: 20px;
+}
+.finance :is(th, td) {
+  padding: 8px;
+  white-space: nowrap;
+  text-align: right;
+}
+@media print {
+  body:has(.finance[open])
+    :is(.belacris-session__bar, .beacris-admin > :not(.finance), .finance .opline, .no-print) {
+    display: none !important;
+  }
+  body:has(.finance[open]) .finance,
+  body:has(.finance[open]) .beacris-admin {
+    display: block !important;
+    visibility: visible !important;
+    width: 100% !important;
+  }
+  .finance :is(th, td) {
+    font-size: 9pt;
+    padding: 3px;
+  }
+}

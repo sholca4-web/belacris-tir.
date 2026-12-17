@@ -19,6 +19,15 @@ const seed = await fetch(url + '/v1/projects/' + projectId + '/databases/(defaul
 if (!seed.ok) throw Error('seed')
 import { initializeApp } from 'firebase/app'
 import {
+  limit,
+  orderBy,
+  startAfter,
+  deleteDoc,
+  writeBatch,
+  getDocs,
+  collection,
+  query,
+  where,
   getFirestore,
   connectFirestoreEmulator,
   doc,
@@ -92,15 +101,61 @@ await denied(
     at: serverTimestamp(),
   }),
 )
+const msg = (db) => doc(db, 'anunturi', key)
+await denied(setDoc(msg(reviewer), { target: 'all', text: 'demo', at: serverTimestamp() }))
+await setDoc(msg(admin), { target: key, text: 'privat', at: serverTimestamp() })
+await denied(getDoc(msg(second)))
+await getDocs(query(collection(driver, 'anunturi'), where('target', 'in', ['all', key])))
+await setDoc(doc(msg(driver), 'citiri', key), { at: serverTimestamp() })
+await denied(setDoc(doc(msg(second), 'citiri', key2), { at: serverTimestamp() }))
+const settings = (db) => doc(db, 'config', 'arhiva')
+await denied(setDoc(settings(admin), { years: 4 }))
+await denied(setDoc(settings(reviewer), { years: 10 }))
+await setDoc(settings(admin), { years: 5 })
+const draft = (db) => doc(db, 'foiParcurs', id)
+const saved = (db, v) => doc(draft(db), 'versiuni', v)
+const next = { ...sheet, base: 'v1', version: 'v2', continut: { numar: 'TEST' } }
+async function change(db, old, value) {
+  const b = writeBatch(db)
+  b.set(saved(db, value.version), { at: serverTimestamp(), sheet: old })
+  b.set(draft(db), value)
+  await b.commit()
+}
+await denied(setDoc(draft(driver), next))
+await change(driver, sheet, next)
+await getDoc(draft(driver))
+await denied(getDoc(saved(driver, 'v2')))
+await getDoc(saved(reviewer, 'v2'))
+await denied(deleteDoc(saved(admin, 'v2')))
+const restored = { ...sheet, base: 'v2', version: 'v3' }
+await denied(change(reviewer, next, restored))
+await change(admin, next, restored)
+const fullMonth = doc(second, 'foiParcurs', key2 + '_' + luna)
+let prior = { ...sheet, ownerUid: key2 }
+await setDoc(fullMonth, prior)
+for (let i = 2; i <= 32; i++) {
+  const current = { ...prior, base: prior.version, version: 'v' + i }
+  const batch = writeBatch(second)
+  batch.set(doc(fullMonth, 'versiuni', current.version), { sheet: prior, at: serverTimestamp() })
+  batch.set(fullMonth, current)
+  await batch.commit()
+  prior = current
+}
+const versions = collection(reviewer, 'foiParcurs', fullMonth.id, 'versiuni')
+const first = await getDocs(query(versions, orderBy('at', 'desc'), limit(25)))
+const rest = await getDocs(query(versions, orderBy('at', 'desc'), startAfter(first.docs.at(-1)), limit(25)))
+assert.equal(first.size + rest.size, 31)
+await denied(getDocs(collection(fullMonth, 'versiuni')))
 await terminate(second)
 await getDoc(doc(reviewer, 'foiParcurs', id))
 await denied(setDoc(doc(reviewer, 'foiParcurs', id), sheet))
-await setDoc(ref(driver), { uid: key, sheet, state: 'Trimisă', note: '', at: serverTimestamp() })
+await setDoc(ref(driver), { uid: key, sheet: restored, state: 'Trimisă', note: '', at: serverTimestamp() })
 const approval = { state: 'Aprobată', at: serverTimestamp(), approvedBy: rev }
 await denied(updateDoc(ref(reviewer), { ...approval, state: 'Returnată' }))
 await denied(updateDoc(ref(reviewer), { ...approval, note: 'x' }))
 await denied(updateDoc(ref(driver), approval))
 await updateDoc(ref(reviewer), approval)
+await denied(change(admin, restored, { ...next, base: 'v3', version: 'v4' }))
 await denied(updateDoc(doc(driver, 'foiParcurs', id), { continut: { a: 1 } }))
 await denied(updateDoc(doc(admin, 'users', rev), { role: 'principal', endedAt: serverTimestamp() }))
 await updateDoc(doc(admin, 'users', rev), { name: 'Revizor' })

@@ -134,7 +134,7 @@ function saveBlob(blob, filename) {
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
-export async function exportFoaieWord(sheet) {
+export async function exportFoaieWord(sheet, asBlob = false) {
   if (!sheet?.continut) throw new Error('Foaia nu conține date')
   const data = normalize(sheet.continut)
   const doc = new Document({
@@ -174,6 +174,7 @@ export async function exportFoaieWord(sheet) {
     ],
   })
   const blob = await Packer.toBlob(doc)
+  if (asBlob) return blob
   const clean = String(sheet.ownerName || 'sofer')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')

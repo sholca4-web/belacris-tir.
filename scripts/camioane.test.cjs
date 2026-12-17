@@ -57,3 +57,13 @@ test('actualizează și versiunea cu gestionarea sesiunilor pentru același titu
   assert.ok(rules.includes('match /foiParcurs/{id}/versiuni'))
   assert.throws(() => policy(prev, 'other'))
 })
+test('migrare din registrul central fără schimbarea administratorului', () => {
+  const { policy } = require('./camioane.cjs')
+  const prev = require('node:fs')
+    .readFileSync(require('node:path').join(__dirname, 'access-v3.rules'), 'utf8')
+    .replace('OWNER_UID', 'boss')
+  const result = policy(prev, 'boss')
+  assert.ok(result.includes('match /config/arhiva'))
+  assert.equal(policy(result, 'boss'), result)
+  assert.throws(() => policy(prev, 'other'))
+})

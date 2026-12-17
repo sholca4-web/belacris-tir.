@@ -9,13 +9,11 @@ import {
   addDoc,
   updateDoc,
   runTransaction,
-  orderBy,
-  limit,
 } from 'firebase/firestore'
 import { db, auth } from './firebase'
 import { useFleet } from './fleet'
 import { photo } from './central'
-import { cleanPlate, plates, today, publishDoc, openFile, download, assign } from './central'
+import { cleanPlate, plates, today, publishDoc, openFile, assign } from './central'
 import { summary } from './routes'
 import { normalize } from './model'
 import './Hub.css'
@@ -27,7 +25,7 @@ function useLive(path, plate) {
   useEffect(() => {
     const c = collection(db, path)
     return onSnapshot(
-      plate ? query(c, where('plate', '==', plate)) : query(c, orderBy('at', 'desc'), limit(25)),
+      query(c, where('plate', '==', plate)),
       { includeMetadataChanges: true },
       (snap) => {
         if (!snap.metadata.fromCache) set(snap.docs.map((d) => ({ ...d.data(), id: d.id })))
@@ -444,52 +442,4 @@ function Expenses({ uid, principal, list, month, km, sheets }) {
       ))}
     </details>
   )
-}
-export function Versions({ id, restore, data }) {
-  const [open, toggle] = useState(false)
-  return (
-    <details className="ops no-print" onToggle={(e) => toggle(e.currentTarget.open)}>
-      <summary>Istoric și copie de siguranță</summary>
-      <button
-        onClick={() =>
-          download(new Blob([JSON.stringify(data)], { type: 'application/json' }), 'Foaie-' + id + '.json')
-        }
-      >
-        Descarcă foaia JSON
-      </button>
-      {open && <HistoryList key={id} id={id} restore={restore} />}
-    </details>
-  )
-}
-function HistoryList({ id, restore }) {
-  const rows = useLive('foiParcurs/' + id + '/versiuni')
-  return !rows
-    ? 'Istoric indisponibil'
-    : !rows.length
-      ? 'Nicio versiune anterioară.'
-      : rows.map((r) => (
-          <article key={r.id}>
-            {date(r)} · {r.sheet.numar} · {summary(normalize(r.sheet.continut)).total} km
-            <button
-              onClick={() =>
-                download(
-                  new Blob([JSON.stringify(r.sheet)], { type: 'application/json' }),
-                  'Versiune-' + r.id + '.json',
-                )
-              }
-            >
-              Descarcă
-            </button>
-            {restore && (
-              <button
-                onClick={() =>
-                  confirm('Înlocuiești foaia curentă cu această versiune?') &&
-                  restore(normalize(r.sheet.continut))
-                }
-              >
-                Restaurează
-              </button>
-            )}
-          </article>
-        ))
 }

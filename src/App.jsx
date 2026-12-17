@@ -1,4 +1,5 @@
-import { Hub, Versions } from './Hub'
+import { News } from './News'
+import { Hub } from './Hub'
 import { TripTools } from './TripTools'
 import { summary, departure, filled } from './routes'
 import { useFleet, locked, event, record } from './fleet'
@@ -327,6 +328,7 @@ function App({ profil, onBusy }) {
   }
   return (
     <div className="application">
+      {page === 'acasa' && <News />}
       {failed && (
         <div role="alert" className="ops">
           Salvarea nu a fost confirmată. Am păstrat copia în această pagină. Nu închide fereastra.
@@ -430,11 +432,6 @@ function App({ profil, onBusy }) {
               )}
             </div>
           )}
-          <Versions
-            id={sheetId}
-            data={visible}
-            restore={canEdit && !pending ? (values) => updateFisa(() => values, 'Restaurare versiune') : null}
-          />
           <TripTools
             key={sheetId}
             month={month}
