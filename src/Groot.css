@@ -1,137 +1,207 @@
-.groot.ops {
-  border-left: 4px solid #098476;
+.groot {
+  --ink: #163849;
+  --accent: #00766a;
+  --paper: #fff;
+  --soft: #f1f7f6;
+  --line: #d8e6e5;
+  --dim: #547078;
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
+  color: var(--ink);
 }
-.groot small {
-  padding: 4px 10px;
-  background: #12958019;
-  border-radius: 20px;
+.dark .groot {
+  --ink: #e6f4f3;
+  --accent: #72e4c9;
+  --paper: #132c39;
+  --soft: #0d202c;
+  --line: #34505a;
+  --dim: #acc6cc;
 }
-.groot .opline strong {
-  font-size: 19px;
+.groot * {
+  box-sizing: border-box;
 }
-.groot form label:last-of-type {
-  flex: 3 1 270px;
-}
-.groot .opline button[aria-pressed='false'] {
-  background: transparent;
+.groot button,
+.groot input {
+  font: inherit;
   color: inherit;
-  border: 1px solid #80959a77;
-}
-.groot-output {
-  background: #0794820d;
-  padding: 14px;
-  border-radius: 10px;
-  max-height: 340px;
-  overflow: auto;
-}
-.groot-output p {
-  margin: 8px 0;
-}
-.groot.ops .opline button.groot-avatar {
-  background: transparent;
-  border: none;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 12px;
   box-shadow: none;
-  padding: 0;
-  display: block;
-  cursor: zoom-in;
+  margin: 0;
+  width: auto;
+  cursor: pointer;
 }
-.groot.ops .opline button.groot-avatar[aria-pressed='true'] {
-  cursor: zoom-out;
+.groot button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
-.groot-avatar img {
-  display: block;
-  filter: drop-shadow(0 3px 4px #102e3530);
-}
-.groot .g-panel,
-.groot .g-float {
+.groot .g-float,
+.groot .g-panel {
   position: fixed;
-  right: 14px;
-  bottom: 14px;
   z-index: 500;
-  border-radius: 20px;
-  box-shadow: 0 12px 64px #052d4960;
+  right: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  box-shadow:
+    0 12px 42px #052d4936,
+    0 3px 10px #052d491a;
 }
 .groot .g-float {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  border: 3px solid white;
+  padding: 0;
+  border-radius: 50%;
+  transition: transform 0.18s;
+}
+.groot .g-float:hover {
+  transform: translateY(-3px);
+}
+.groot .g-float:after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 1px;
+  border: 2px solid white;
+  width: 11px;
+  height: 11px;
+  background: #1bc893;
+  border-radius: 50%;
+}
+.g-face {
+  display: block;
+  width: 60px;
+  height: 60px;
+  background: radial-gradient(circle at 50% 70%, #caf9cb, #43c7a6);
+  border-radius: 50%;
+  overflow: hidden;
+}
+.g-face img {
+  width: 100%;
+  height: auto;
+  display: block;
 }
 .groot .g-panel {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  width: min(560px, calc(100vw - 28px));
-  height: min(740px, 94dvh);
-  background: white;
-  color: #163447;
-  padding: 16px;
-  box-sizing: border-box;
-  overflow: auto;
-  border: 1px solid #addbd4;
-}
-.dark .groot .g-panel {
-  background: #152c38;
-  color: white;
+  background: var(--paper);
+  width: min(440px, calc(100vw - 40px));
+  height: min(675px, 92dvh);
+  border-radius: 24px;
+  overflow: hidden;
+  outline: none;
 }
 .groot .g-wide {
-  width: calc(100vw - 28px);
+  width: min(920px, 95vw);
   height: 94dvh;
 }
-.groot .g-log {
-  flex: 1;
-  min-height: 130px;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.groot .g-scroll {
-  display: flex;
-  gap: 6px;
-  overflow: auto;
-  flex-shrink: 0;
-  padding-bottom: 5px;
-}
-.groot .g-scroll button {
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.groot .g-panel button {
-  font-size: 13px;
-  padding: 8px 10px;
-  min-height: 34px;
-}
-.groot .g-panel form,
-.groot .g-panel .opline {
+.g-head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin: 0;
+  gap: 12px;
+  background: linear-gradient(115deg, #102d43, #006e63);
+  color: white;
+  padding: 16px 18px;
 }
-.groot .g-panel form label:last-of-type {
+.g-head strong {
+  font-size: 19px;
+  color: white;
+}
+.g-head small {
+  display: block;
+  color: #b9ede2;
+  font-size: 12px;
+}
+.g-head .g-face {
+  width: 46px;
+  height: 46px;
+}
+.groot .g-head button {
+  background: #ffffff12;
+  border: 1px solid #ffffff25;
+  color: white;
+  font-size: 22px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+.groot .g-head button:first-of-type {
+  margin-left: auto;
+}
+.groot .g-head button:hover {
+  background: #ffffff30;
+}
+.g-log {
   flex: 1;
-  min-width: 120px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--soft);
+  padding: 18px;
 }
-.groot .g-panel input {
-  min-width: 0;
-  width: 100%;
-  box-sizing: border-box;
+.groot .g-welcome strong {
+  font-size: 20px;
+  color: var(--ink);
 }
-.groot .g-panel input[type='month'] {
-  width: 165px;
+.g-welcome p {
+  margin: 4px 0 16px;
+  color: var(--dim);
+}
+.g-welcome > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.groot .g-welcome button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 7px;
+  min-height: 54px;
+  padding: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.g-welcome span {
+  color: var(--accent);
+  background: var(--soft);
+  border-radius: 9px;
+  min-width: 26px;
+  text-align: center;
+  line-height: 28px;
+  font-size: 17px;
+}
+.groot .g-log details {
+  margin: 14px 0;
+  background: var(--paper);
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.groot summary {
+  cursor: pointer;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 600;
 }
 .groot .g-question {
-  margin: 12px 0 6px auto;
+  margin: 12px 0 8px auto;
   width: fit-content;
   max-width: 85%;
   overflow-wrap: anywhere;
   background: #00685e;
   color: white;
-  border-radius: 14px 14px 2px 14px;
+  border-radius: 16px 16px 3px 16px;
   padding: 10px 14px;
 }
-.groot .groot-output {
-  max-height: none;
+.groot-output {
+  background: var(--paper);
+  border-radius: 3px 16px 16px;
+  padding: 14px;
+  overflow: auto;
   overflow-wrap: anywhere;
+}
+.groot-output p {
+  margin: 0 0 8px;
 }
 .groot .g-panel table {
   width: 100%;
@@ -141,7 +211,7 @@
 .groot .g-panel :is(th, td) {
   text-align: left;
   padding: 6px;
-  border-bottom: 1px solid #829ba855;
+  border-bottom: 1px solid var(--line);
   font-size: 13px;
 }
 .groot .g-panel meter {
@@ -149,23 +219,137 @@
   width: 100%;
   min-width: 50px;
 }
-.groot .g-panel summary {
-  cursor: pointer;
-  font-weight: bold;
+.groot .opline,
+.g-scroll {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
 }
-@media (max-width: 600px) {
+.groot .g-scroll {
+  overflow: auto;
+  flex-wrap: nowrap;
+  padding: 4px 14px;
+  flex-shrink: 0;
+  scrollbar-width: thin;
+}
+.groot .opline button,
+.groot .g-scroll button {
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.groot .g-scroll button {
+  white-space: nowrap;
+  border-radius: 24px;
+}
+.groot .g-tools {
+  padding: 6px 16px;
+  max-height: 30%;
+  overflow: auto;
+}
+.groot .g-panel form {
+  display: flex;
+  align-items: center;
+  padding: 5px;
+  margin: 6px 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--soft);
+}
+.groot .g-panel form:focus-within {
+  border-color: var(--accent);
+}
+.groot .g-panel label {
+  flex: 1;
+  min-width: 0;
+}
+.groot .g-panel form input {
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  width: 100%;
+  outline: none;
+  font-size: 16px;
+  cursor: text;
+}
+.groot .g-panel form button {
+  background: #00766a;
+  color: white;
+  border-radius: 50%;
+  height: 38px;
+  width: 38px;
+  padding: 0;
+  font-size: 22px;
+}
+.groot form button:disabled {
+  opacity: 0.5;
+}
+@media (max-width: 540px) {
   .groot .g-panel {
-    padding: 10px;
-    gap: 6px;
-    bottom: 6px;
     right: 6px;
+    bottom: calc(6px + env(safe-area-inset-bottom));
     width: calc(100vw - 12px);
-    height: 96dvh;
+    height: 90dvh;
   }
-  .groot .g-panel.g-wide {
+  .groot .g-wide {
     inset: 0;
     width: 100%;
     height: 100dvh;
-    border-radius: 0;
+    padding-bottom: env(safe-area-inset-bottom);
   }
+  .groot .g-log {
+    padding: 12px;
+  }
+  .g-head {
+    gap: 7px;
+    padding: 12px;
+  }
+  .groot .g-float {
+    right: 12px;
+  }
+  .g-float .g-face {
+    height: 52px;
+    width: 52px;
+  }
+}
+.groot .g-panel .g-welcome button,
+.groot .g-panel .g-scroll button,
+.groot .g-panel .opline button {
+  background: var(--paper) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--line);
+  font-weight: 550;
+}
+.groot .g-panel :is(.g-welcome, .g-scroll, .opline) button:hover {
+  border-color: var(--accent);
+  color: var(--accent) !important;
+}
+.groot svg {
+  vertical-align: middle;
+}
+.groot .g-panel form {
+  width: auto !important;
+  min-width: 0;
+  gap: 0;
+  flex-wrap: nowrap;
+}
+.groot .g-panel form button {
+  flex: none;
+}
+.groot .g-panel form label {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 0;
+  margin: 0;
+}
+.groot .g-panel .g-scroll button {
+  max-width: none;
+  flex: none;
+}
+.g-stats {
+  margin-top: 16px;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.9;
 }
