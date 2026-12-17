@@ -1,3 +1,4 @@
+import { OwnerTools, RemoveSheet } from './OwnerTools'
 import { Hub } from './Hub'
 import { Archive, Versions } from './Archive'
 import { News } from './News'
@@ -157,6 +158,7 @@ export default function Soferi({ principal }) {
               ))}
             </div>
           </div>
+          {principal && !people && <OwnerTools />}
           <News principal={principal} users={users} />
           {!people && loaded.foi && !errors.foi && (
             <>
@@ -357,6 +359,14 @@ export default function Soferi({ principal }) {
               <button onClick={() => setSelectedId(null)}>Închide</button>
             </div>
           </div>
+          {principal && (
+            <RemoveSheet
+              key={'remove-' + selected.id}
+              sheet={selected}
+              review={reviewMap.get(selected.id)}
+              close={() => setSelectedId(null)}
+            />
+          )}
           {exportError && (
             <p role="alert" style={{ color: '#b91c1c' }}>
               {exportError}

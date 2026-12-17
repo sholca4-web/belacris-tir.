@@ -66,3 +66,46 @@
           && get(/databases/$(database)/documents/anunturi/$(id)).data.target in ['all',uid];
       }
     }
+    function transfer(id, kind) {
+      let op = getAfter(/databases/$(database)/documents/mutari/$(id)).data;
+      return op.at == request.time && op.kind == kind;
+    }
+    function slot(id) {
+      return getAfter(/databases/$(database)/documents/mutari/$(id)).data.slot;
+    }
+    match /mutari/{id} {
+      allow create,update: if principal() && request.resource.data.at == request.time
+        && request.resource.data.kind in ['cos','restaurare'];
+    }
+    match /cosFoi/{key} {
+      allow read: if principal();
+      allow create: if principal() && request.resource.data.at == request.time
+        && request.resource.data.sheet == get(/databases/$(database)/documents/foiParcurs/$(request.resource.data.source)).data
+        && !existsAfter(/databases/$(database)/documents/foiParcurs/$(request.resource.data.source));
+      allow delete: if principal() && getAfter(/databases/$(database)/documents/foiParcurs/$(resource.data.source)).data == resource.data.sheet
+        && (!resource.data.review || existsAfter(/databases/$(database)/documents/validariV2/$(resource.data.source)));
+    }
+    match /cosValidari/{key} {
+      allow get: if principal();
+      allow create: if principal() && request.resource.data == get(/databases/$(database)/documents/validariV2/$(getAfter(/databases/$(database)/documents/cosFoi/$(key)).data.source)).data;
+      allow delete: if principal() && getAfter(/databases/$(database)/documents/validariV2/$(get(/databases/$(database)/documents/cosFoi/$(key)).data.source)).data == resource.data;
+    }
+    match /foiParcurs/{id} {
+      allow delete: if principal() && transfer(id,'cos')
+        && getAfter(/databases/$(database)/documents/cosFoi/$(slot(id))).data.sheet == resource.data
+        && getAfter(/databases/$(database)/documents/cosFoi/$(slot(id))).data.at == request.time
+        && !existsAfter(/databases/$(database)/documents/validariV2/$(id));
+      allow create: if principal() && transfer(id,'restaurare')
+        && get(/databases/$(database)/documents/cosFoi/$(slot(id))).data.source == id
+        && get(/databases/$(database)/documents/cosFoi/$(slot(id))).data.sheet == request.resource.data
+        && !existsAfter(/databases/$(database)/documents/cosFoi/$(slot(id)));
+    }
+    match /validariV2/{id} {
+      allow delete: if principal() && transfer(id,'cos')
+        && !existsAfter(/databases/$(database)/documents/foiParcurs/$(id))
+        && getAfter(/databases/$(database)/documents/cosValidari/$(slot(id))).data == resource.data;
+      allow create: if principal() && transfer(id,'restaurare')
+        && get(/databases/$(database)/documents/cosFoi/$(slot(id))).data.source == id
+        && get(/databases/$(database)/documents/cosValidari/$(slot(id))).data == request.resource.data
+        && !existsAfter(/databases/$(database)/documents/cosValidari/$(slot(id)));
+    }

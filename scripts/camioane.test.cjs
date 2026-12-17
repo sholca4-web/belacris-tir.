@@ -67,3 +67,13 @@ test('migrare din registrul central fără schimbarea administratorului', () => 
   assert.equal(policy(result, 'boss'), result)
   assert.throws(() => policy(prev, 'other'))
 })
+test('coșul de gunoi păstrează administratorul principal al arhivei', () => {
+  const { policy } = require('./camioane.cjs')
+  const prev = require('node:fs')
+    .readFileSync(require('node:path').join(__dirname, 'access-v4.rules'), 'utf8')
+    .replace('OWNER_UID', 'boss')
+  const result = policy(prev, 'boss')
+  assert.ok(result.includes('match /cosFoi/{key}'))
+  assert.equal(policy(result, 'boss'), result)
+  assert.throws(() => policy(prev, 'other'))
+})

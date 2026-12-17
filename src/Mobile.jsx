@@ -182,12 +182,12 @@ export function Password({ busy }) {
           <input name="old" type="password" autoComplete="current-password" required />
         </label>
         <label>
-          Parolă nouă · min. 12 caractere
-          <input name="next" type="password" autoComplete="new-password" required minLength={12} />
+          Parolă nouă · min. 8 caractere
+          <input name="next" type="password" autoComplete="new-password" required minLength={8} />
         </label>
         <label>
           Confirmă parola nouă
-          <input name="again" type="password" autoComplete="new-password" required minLength={12} />
+          <input name="again" type="password" autoComplete="new-password" required minLength={8} />
         </label>
         <button disabled={pending || busy}>Schimbă parola</button>
       </form>

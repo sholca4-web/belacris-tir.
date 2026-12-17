@@ -93,8 +93,8 @@ export function Accounts() {
           </select>
         </label>
         <label>
-          Parolă (min. 12 caractere)
-          <input name="password" type="password" required minLength={12} autoComplete="new-password" />
+          Parolă (min. 8 caractere)
+          <input name="password" type="password" required minLength={8} autoComplete="new-password" />
         </label>
         <button disabled={busy}>{busy ? 'Se creează…' : 'Creează cont'}</button>
       </form>

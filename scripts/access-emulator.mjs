@@ -1,3 +1,4 @@
+import { move } from '../src/move.js'
 import wrapper from './camioane.cjs'
 const projectId = 'demo-belacris'
 const content = wrapper.policy(
@@ -155,6 +156,20 @@ await denied(updateDoc(ref(reviewer), { ...approval, state: 'Returnată' }))
 await denied(updateDoc(ref(reviewer), { ...approval, note: 'x' }))
 await denied(updateDoc(ref(driver), approval))
 await updateDoc(ref(reviewer), approval)
+const expected = { state: 'Aprobată', version: restored.version }
+await denied(deleteDoc(draft(admin)))
+await denied(move(reviewer, id, null, expected, rev))
+await denied(move(driver, id, null, expected, key))
+await move(admin, id, null, expected, 'boss')
+assert.equal((await getDoc(draft(admin))).exists(), false)
+assert.equal((await getDoc(ref(admin))).exists(), false)
+await denied(getDocs(collection(driver, 'cosFoi')))
+await denied(getDocs(collection(reviewer, 'cosFoi')))
+const item = (await getDocs(collection(admin, 'cosFoi'))).docs.find((d) => d.data().source === id)
+await move(admin, id, { id: item.id }, null, 'boss')
+assert.equal((await getDoc(ref(admin))).data().state, 'Aprobată')
+assert.deepEqual((await getDoc(draft(admin))).data(), restored)
+console.log('Trash OK')
 await denied(change(admin, restored, { ...next, base: 'v3', version: 'v4' }))
 await denied(updateDoc(doc(driver, 'foiParcurs', id), { continut: { a: 1 } }))
 await denied(updateDoc(doc(admin, 'users', rev), { role: 'principal', endedAt: serverTimestamp() }))

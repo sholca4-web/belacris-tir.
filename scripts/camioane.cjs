@@ -52,6 +52,7 @@ function policy(source, uid) {
     )
     .replace('    // FLEET', () => read('flota') + '\n' + read('central'))
   if (
+    source.trimEnd() === read('access-v4').replace('OWNER_UID', uid) ||
     source.trimEnd() === read('access-v3').replace('OWNER_UID', uid) ||
     source.trimEnd() === read('access-v2').replace('OWNER_UID', uid) ||
     result === source.trimEnd() ||

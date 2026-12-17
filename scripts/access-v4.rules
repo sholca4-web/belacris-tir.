@@ -1,0 +1,196 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function fresh(profile) {
+      return !('endedAt' in profile) || request.auth.token.auth_time * 1000 > profile.endedAt.toMillis();
+    }
+    function principal() {
+      return request.auth != null && request.auth.uid == 'OWNER_UID' && request.auth.token.email_verified == true && fleetRoleV2('principal');
+    }
+    function viewer() {
+      return principal() || fleetRoleV2('admin');
+    }
+    match /users/{uid} {
+      allow get: if request.auth != null && ((request.auth.uid == uid && fresh(resource.data)) || principal());
+      allow list: if principal();
+      allow create: if principal() && uid != request.auth.uid
+        && request.resource.data.keys().hasOnly(['username','name','active','role'])
+        && request.resource.data.username.matches('[a-z0-9_-]{3,30}')
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && request.resource.data.role in ['sofer','admin'] && request.resource.data.active == true;
+      function edited() {
+        let v = request.resource.data;
+        let changed = v.diff(resource.data).affectedKeys();
+        return changed.hasOnly(['active','endedAt','name','role'])
+          && v.active is bool && v.role in ['sofer','admin']
+          && (!changed.hasAny(['name']) || (v.name is string && v.name.size() > 0 && v.name.size() <= 100))
+          && (!changed.hasAny(['role','endedAt','active']) || v.endedAt == request.time);
+      }
+      allow update: if principal() && uid != request.auth.uid && resource.data.role in ['sofer','admin'] && edited();
+      allow update: if request.auth != null && request.auth.uid == uid && resource.data.active && fresh(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastAuth'])
+        && request.resource.data.lastAuth == request.auth.token.auth_time
+        && request.resource.data.lastAuth > resource.data.get('lastAuth',0);
+    }
+    match /foiParcurs/{id} {
+      function own() {
+        return fleetRoleV2('sofer') && id.matches(request.auth.uid + '_[0-9]{4}-[0-9]{2}');
+      }
+      allow list: if viewer();
+      allow get: if viewer() || (own() && (resource == null || resource.data.ownerUid == request.auth.uid));
+      allow create,update: if ((own() && request.resource.data.ownerUid == request.auth.uid)
+          || (principal() && resource != null && request.resource.data.ownerUid == resource.data.ownerUid))
+        && (resource == null || (resource.data.ownerUid == request.resource.data.ownerUid
+          && getAfter(/databases/$(database)/documents/foiParcurs/$(id)/versiuni/$(request.resource.data.version)).data.sheet == resource.data
+          && getAfter(/databases/$(database)/documents/foiParcurs/$(id)/versiuni/$(request.resource.data.version)).data.at == request.time))
+        && id == request.resource.data.ownerUid + '_' + request.resource.data.luna
+        && request.resource.data.keys().hasOnly(['ownerUid','ownerName','luna','numar','continut','version','base'])
+        && request.resource.data.version is string && request.resource.data.version != request.resource.data.base
+        && request.resource.data.base == (resource == null ? 'new' : resource.data.get('version','legacy'))
+        && request.resource.data.continut is map
+        && (!exists(/databases/$(database)/documents/validariV2/$(id))
+          || get(/databases/$(database)/documents/validariV2/$(id)).data.state == 'Returnată');
+    }
+    match /camioaneSofer/{uid}/registru/{item} {
+      function titular() {
+        return fleetRoleV2('sofer') && request.auth.uid == uid
+          && get(/databases/$(database)/documents/users/$(uid)).data.active == true
+          && get(/databases/$(database)/documents/users/$(uid)).data.role == 'sofer';
+      }
+      allow read: if titular();
+      allow create, update: if titular()
+        && request.resource.data.kind in ['camion', 'entry']
+        && (request.resource.data.kind == 'camion'
+          ? request.resource.data.plate is string
+          : request.resource.data.truck is string);
+      match /fisier/{part} {
+        allow get, delete: if titular();
+        allow create, update: if titular() && part.matches('[0-7]')
+          && request.resource.data.keys().hasOnly(['bytes'])
+          && request.resource.data.bytes is bytes
+          && request.resource.data.bytes.size() <= 700000;
+      }
+    }
+    function fleetRoleV2(role) {
+      return request.auth != null && fresh(get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    }
+    function fleetOwnerV2(uid) {
+      return fleetRoleV2('sofer') && request.auth.uid == uid;
+    }
+    match /alocariV2/{uid} {
+      allow get: if fleetOwnerV2(uid) || viewer();
+      allow list: if viewer();
+      allow create, update: if principal() && request.resource.data.truck is string
+        && request.resource.data.trailers is list && request.resource.data.at == request.time;
+    }
+    match /incidenteV2/{id} {
+      allow read: if viewer() || fleetOwnerV2(resource.data.uid);
+      allow create: if fleetOwnerV2(request.resource.data.uid)
+        && request.resource.data.keys().hasOnly(['plate','uid','name','km','problem','priority','state','photo','at'])
+        && request.resource.data.name is string && request.resource.data.plate is string
+        && request.resource.data.km is string && request.resource.data.problem is string
+        && request.resource.data.problem.size() <= 1500 && request.resource.data.priority in ['Urgentă','Normală']
+        && request.resource.data.state == 'Raportată' && request.resource.data.at == request.time
+        && request.resource.data.photo is string && request.resource.data.photo.size() < 750000
+        && (request.resource.data.photo == '' || request.resource.data.photo.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'));
+      allow update: if principal()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','at','note'])
+        && request.resource.data.state in ['Raportată','În lucru','Rezolvată'] && request.resource.data.at == request.time;
+    }
+    match /validariV2/{id} {
+      function submission() {
+        let v = request.resource.data;
+        let sheet = get(/databases/$(database)/documents/foiParcurs/$(id)).data;
+        return fleetOwnerV2(v.uid) && v.state == 'Trimisă' && v.at == request.time
+          && v.note == '' && v.keys().hasOnly(['uid','sheet','state','note','at'])
+          && sheet.ownerUid == v.uid && v.sheet == sheet && id == v.uid + '_' + sheet.luna;
+      }
+      allow read: if viewer() || fleetOwnerV2(resource.data.uid);
+      allow create: if submission();
+      allow update: if (fleetRoleV2('admin') && resource.data.uid != request.auth.uid
+        && resource.data.state == 'Trimisă' && request.resource.data.state == 'Aprobată'
+        && request.resource.data.at == request.time && request.resource.data.approvedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','at','approvedBy'])) ||
+        (resource.data.state == 'Returnată' && submission()) ||
+        (principal() && resource.data.state == 'Trimisă'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','at','note'])
+        && request.resource.data.state in ['Aprobată','Returnată'] && request.resource.data.at == request.time);
+    }
+    match /jurnalV2/{uid}/evenimente/{event} {
+      allow read: if viewer() || fleetOwnerV2(uid);
+      allow create: if (principal() || fleetOwnerV2(uid))
+        && request.resource.data.actor == request.auth.uid && request.resource.data.at == request.time
+        && request.resource.data.text is string && request.resource.data.text.size() < 512;
+    }
+    match /vehicule/{plate} {
+      allow read: if viewer() || (fleetRoleV2('sofer') && resource.data.uid == request.auth.uid);
+      allow create,update: if principal() && request.resource.data.uid is string
+        && request.resource.data.state in ['Disponibil','În cursă','Service','Indisponibil'];
+    }
+    function assigned(plate) {
+      return fleetRoleV2('sofer') && get(/databases/$(database)/documents/vehicule/$(plate)).data.uid == request.auth.uid;
+    }
+    match /acteFlota/{id} {
+      allow read: if viewer() || assigned(resource.data.plate);
+      allow create: if (principal() || assigned(request.resource.data.plate))
+        && request.resource.data.plate is string && request.resource.data.category is string && request.resource.data.expiry is string
+        && request.resource.data.at == request.time && request.resource.data.author == request.auth.uid;
+      allow update: if principal() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['archived']);
+      match /fisier/{i} {
+        allow get: if viewer() || assigned(get(/databases/$(database)/documents/acteFlota/$(id)).data.plate);
+        allow create: if i.matches('[0-7]') && request.resource.data.bytes is bytes
+          && request.resource.data.bytes.size() <= 700000
+          && !exists(/databases/$(database)/documents/acteFlota/$(id))
+          && getAfter(/databases/$(database)/documents/acteFlota/$(id)).data.author == request.auth.uid;
+      }
+    }
+    match /costuri/{id} {
+      allow read: if viewer() || fleetOwnerV2(resource.data.uid);
+      allow create: if (principal() || assigned(request.resource.data.plate))
+        && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time
+        && request.resource.data.currency in ['RON','EUR'] && request.resource.data.amount is number
+        && request.resource.data.category is string && request.resource.data.plate is string
+        && request.resource.data.litres is number && request.resource.data.litres >= 0
+        && request.resource.data.price is number && request.resource.data.price >= 0
+        && request.resource.data.amount > 0 && request.resource.data.date is string
+        && request.resource.data.photo is string && request.resource.data.photo.size() < 750000
+        && (request.resource.data.photo == '' || request.resource.data.photo.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+'));
+      allow update: if principal() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['archived']);
+    }
+    match /config/arhiva {
+      allow read: if viewer();
+      allow create,update: if principal() && request.resource.data.keys().hasOnly(['years'])
+        && request.resource.data.years is int && request.resource.data.years >= 5 && request.resource.data.years <= 50;
+    }
+    match /foiParcurs/{id}/versiuni/{version} {
+      function years() {
+        return exists(/databases/$(database)/documents/config/arhiva)
+          ? get(/databases/$(database)/documents/config/arhiva).data.years : 5;
+      }
+      allow read: if viewer();
+      allow create: if (principal() || fleetOwnerV2(request.resource.data.sheet.ownerUid))
+        && request.resource.data.at == request.time
+        && request.resource.data.sheet == get(/databases/$(database)/documents/foiParcurs/$(id)).data
+        && request.resource.data.sheet.get('version','legacy') != version
+        && getAfter(/databases/$(database)/documents/foiParcurs/$(id)).data.version == version;
+      allow delete: if principal() && request.time > resource.data.at + duration.value(366 * years(), 'd');
+    }
+    function participant() {
+      return viewer() || fleetRoleV2('sofer');
+    }
+    match /anunturi/{id} {
+      allow read: if participant() && (principal() || resource.data.target in ['all', request.auth.uid]);
+      allow create: if principal() && request.resource.data.at == request.time
+        && request.resource.data.text is string && request.resource.data.text.size() <= 1500
+        && request.resource.data.target is string;
+      match /citiri/{uid} {
+        allow read: if principal() || (participant() && request.auth.uid == uid);
+        allow create: if participant() && uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time
+          && get(/databases/$(database)/documents/anunturi/$(id)).data.target in ['all',uid];
+      }
+    }
+  }
+}
