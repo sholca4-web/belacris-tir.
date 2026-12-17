@@ -1,0 +1,29 @@
+.groot.ops {
+  border-left: 4px solid #098476;
+}
+.groot small {
+  padding: 4px 10px;
+  background: #12958019;
+  border-radius: 20px;
+}
+.groot .opline strong {
+  font-size: 19px;
+}
+.groot form label:last-of-type {
+  flex: 3 1 270px;
+}
+.groot .opline button[aria-pressed='false'] {
+  background: transparent;
+  color: inherit;
+  border: 1px solid #80959a77;
+}
+.groot-output {
+  background: #0794820d;
+  padding: 14px;
+  border-radius: 10px;
+  max-height: 340px;
+  overflow: auto;
+}
+.groot-output p {
+  margin: 8px 0;
+}

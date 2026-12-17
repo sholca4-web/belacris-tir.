@@ -1,3 +1,4 @@
+import Groot from './Groot'
 import { useState, useEffect } from 'react'
 import {
   collection,
@@ -107,6 +108,7 @@ function Docs({ plate, principal, driver }) {
   )
 }
 export function Hub({
+  localData,
   uid,
   principal,
   users = [],
@@ -145,7 +147,7 @@ export function Hub({
   }
   return (
     <section className="ops no-print hub">
-      {!uid && <Dashboard {...{ list, users, assignments, issues, sheets, waiting, principal }} />}
+      {!uid && <Dashboard {...{ list, users, assignments, issues, sheets, waiting, principal, localData }} />}
       <details open={!!uid}>
         <summary>Registrul flotei · {list.length} vehicule</summary>
         {principal && (
@@ -211,7 +213,7 @@ export function Hub({
     </section>
   )
 }
-function Dashboard({ list, users, assignments, issues, sheets, waiting, principal }) {
+function Dashboard({ list, users, assignments, issues, sheets, waiting, principal, localData }) {
   const docs = useFleet('acteFlota')
   const current = today().slice(0, 7)
   const active = users.filter((u) => u.active && u.role === 'sofer')
@@ -229,6 +231,9 @@ function Dashboard({ list, users, assignments, issues, sheets, waiting, principa
   const alerts = docs.rows.filter(due)
   return (
     <>
+      {principal && localData && (
+        <Groot {...localData} day={today()} sheets={sheets} users={users} docs={docs} />
+      )}
       <h3>Activitate · {current}</h3>
       {docs.error && <p role="alert">{docs.error}</p>}
       <div className="pulse">

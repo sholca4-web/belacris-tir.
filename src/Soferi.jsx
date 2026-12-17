@@ -79,11 +79,15 @@ export default function Soferi({ principal }) {
   const sheets = new Map(foi.map((f) => [f.id, f]))
   for (const r of reviews.rows) if (locked(r)) sheets.set(r.id, { ...r.sheet, id: r.id })
   const selected = sheets.get(selectedId)
+  const [people, setPeople] = useState(false)
+  const [finance, setFinance] = useState(false)
+  const reporting = finance && !selected && !people && loaded.foi && !errors.foi
+  const costs = useFleet('costuri', null, reporting)
   const [pending, setPending] = useState(false)
   const waiting = reviews.rows.filter((r) => r.state === 'Trimisă').length
   const [query, setQuery] = useState('')
   const [month, setMonth] = useState('')
-  const [people, setPeople] = useState(false)
+
   const clean = (v) =>
     String(v || '')
       .normalize('NFD')
@@ -149,6 +153,7 @@ export default function Soferi({ principal }) {
                   key={name}
                   aria-pressed={people === !!i}
                   onClick={() => {
+                    setFinance(false)
                     setPeople(!!i)
                     setQuery('')
                   }}
@@ -162,8 +167,15 @@ export default function Soferi({ principal }) {
           <News principal={principal} users={users} />
           {!people && loaded.foi && !errors.foi && (
             <>
-              <Archive principal={principal} sheets={[...sheets.values()]} select={setSelectedId} />
-              <Reports sheets={[...sheets.values()]} />
+              <Archive
+                principal={principal}
+                sheets={[...sheets.values()]}
+                select={(id) => {
+                  setFinance(false)
+                  setSelectedId(id)
+                }}
+              />
+              <Reports sheets={[...sheets.values()]} costs={costs} set={setFinance} />
             </>
           )}
           {principal && people && (
@@ -174,6 +186,11 @@ export default function Soferi({ principal }) {
           )}
           {!people && (
             <Hub
+              localData={
+                principal && loaded.foi && loaded.users && !errors.users && !errors.foi && reviews.ready
+                  ? { costs: reporting ? costs : null, issues }
+                  : null
+              }
               principal={principal}
               users={users}
               assignments={assignments.rows}
@@ -326,6 +343,7 @@ export default function Soferi({ principal }) {
                               <button
                                 onClick={() => {
                                   setExportError('')
+                                  setFinance(false)
                                   setSelectedId(f.id)
                                   window.scrollTo(0, 0)
                                 }}

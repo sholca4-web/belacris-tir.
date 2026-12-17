@@ -1,16 +1,13 @@
 import { useState } from 'react'
-import { useFleet } from './fleet'
 import { cleanPlate, today } from './central'
 import { summary } from './routes'
 import { normalize } from './model'
 import './reports.css'
 const fmt = (n) => (n === null ? '—' : n.toLocaleString('ro-RO', { maximumFractionDigits: 2 }))
-export function Reports({ sheets }) {
-  const [open, set] = useState(false),
-    [months, choose] = useState(3),
+export function Reports({ sheets, costs, set }) {
+  const [months, choose] = useState(3),
     [end, until] = useState(today().slice(0, 7)),
     [msg, show] = useState('')
-  const costs = useFleet('costuri', null, open)
   const dates = Array.from({ length: months }, (_, i) =>
     new Date(Date.UTC(+end.slice(0, 4), +end.slice(5) - months + i, 1)).toISOString().slice(0, 7),
   )
