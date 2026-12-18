@@ -11,7 +11,7 @@ import {
 } from 'firebase/firestore'
 import { db, auth } from './firebase'
 const time = (t) => t?.toDate().toLocaleString('ro-RO') || 'În curs'
-export function News({ principal = false, users = [] }) {
+export function News({ principal = false, users = [], expanded = false }) {
   const uid = auth.currentUser.uid
   const [rows, set] = useState([]),
     [msg, show] = useState(''),
@@ -51,7 +51,7 @@ export function News({ principal = false, users = [] }) {
     }
   }
   return (
-    <details className="ops no-print">
+    <details className="ops no-print news-center" open={expanded}>
       <summary>Mesaje și anunțuri · {rows.length}</summary>
       {principal && (
         <form onSubmit={send}>
@@ -76,6 +76,7 @@ export function News({ principal = false, users = [] }) {
         </form>
       )}
       <span role="status">{msg}</span>
+      {expanded && !rows.length && !msg && <p>Nu sunt mesaje încărcate.</p>}
       {rows.map((r) => (
         <article key={r.id}>
           <div>

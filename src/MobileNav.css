@@ -1,0 +1,111 @@
+.mobile-admin,
+.nav-icon {
+  display: none;
+}
+.connect-state:not(:empty) {
+  position: sticky;
+  top: 0;
+  z-index: 16;
+  border-radius: 12px;
+  padding: 10px 16px;
+  background: #fff2cf;
+  color: #704504;
+  font-weight: 600;
+  font-size: 14px;
+}
+#alerts,
+.news-center,
+.register,
+details.finance {
+  scroll-margin-top: 65px;
+}
+@media screen and (max-width: 760px) {
+  .belacris-session :is(.driver-nav, .mobile-admin) {
+    position: fixed;
+    display: flex;
+    inset: auto 0 0;
+    z-index: 25;
+    margin: 0;
+    justify-content: space-evenly;
+    gap: 3px;
+    padding: 6px 6px calc(7px + env(safe-area-inset-bottom));
+    background: #0d2b3c;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -4px 24px #10283822;
+  }
+  .belacris-session :is(.driver-nav, .mobile-admin) button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+    min-width: 0;
+    min-height: 54px;
+    padding: 4px 0;
+    border: none;
+    border-radius: 13px;
+    font: 600 clamp(10px, 2.9vw, 13px)/1.2 system-ui;
+    background: transparent !important;
+    color: #d4e4eb !important;
+    box-shadow: none;
+  }
+  .belacris-session
+    :is(.driver-nav, .mobile-admin)
+    button:is([aria-current='true'], :active, :focus-visible) {
+    background: #14545c !important;
+    color: #8effdc !important;
+  }
+  .nav-icon {
+    display: flex;
+    position: relative;
+  }
+  .nav-icon b {
+    position: absolute;
+    left: 15px;
+    top: -4px;
+    min-width: 16px;
+    padding: 2px 3px;
+    border-radius: 12px;
+    background: #ffd388;
+    color: #513300;
+    font-size: 10px;
+  }
+  .belacris-session :is(.application, .beacris-admin) {
+    padding-bottom: calc(95px + env(safe-area-inset-bottom));
+  }
+  .belacris-session .groot .g-float {
+    bottom: calc(83px + env(safe-area-inset-bottom));
+  }
+  html {
+    scroll-padding-bottom: 90px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .application :is(.fleet, .toolbar),
+    .beacris-admin .register,
+    .news-center[open] article {
+      animation: mobile-enter 0.19s ease-out;
+    }
+    .belacris-session :is(.driver-nav, .mobile-admin) button {
+      transition:
+        background 0.16s,
+        transform 0.16s;
+    }
+    .belacris-session :is(.driver-nav, .mobile-admin) button:active {
+      transform: scale(0.94);
+    }
+  }
+}
+@keyframes mobile-enter {
+  from {
+    opacity: 0.5;
+    translate: 0 5px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.belacris-session .alert-center > p {
+  text-transform: none;
+}

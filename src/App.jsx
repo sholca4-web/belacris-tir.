@@ -1,3 +1,4 @@
+import { NavIcon, Connection } from './MobileNav'
 import SignModal from './SignModal'
 import { News } from './News'
 import { Hub } from './Hub'
@@ -26,6 +27,28 @@ function equivalent(a, b) {
 function App({ profil, onBusy }) {
   const baseSheet = useRef(null)
   const [page, setPage] = useState('acasa')
+  const [alertCount, countAlerts] = useState(0)
+  const timerRef = useRef(null)
+  const flushRef = useRef(null)
+  useEffect(() => {
+    function flush() {
+      if (timerRef.current && flushRef.current) {
+        clearTimeout(timerRef.current)
+        flushRef.current()
+      }
+    }
+    function visibility() {
+      if (document.hidden) flush()
+    }
+    document.addEventListener('visibilitychange', visibility)
+    window.addEventListener('pagehide', flush)
+    window.addEventListener('offline', flush)
+    return () => {
+      document.removeEventListener('visibilitychange', visibility)
+      window.removeEventListener('pagehide', flush)
+      window.removeEventListener('offline', flush)
+    }
+  }, [])
   const [month, setMonth] = useState(() => {
     const d = new Date()
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
@@ -51,7 +74,6 @@ function App({ profil, onBusy }) {
   const [status, setStatus] = useState('Se încarcă foaia...')
   const [signatureTarget, setSignatureTarget] = useState(null)
   const dirtyRef = useRef(false)
-  const timerRef = useRef(null)
   const dataRef = useRef(structuredClone(initial))
   const docRef = useRef(null)
   const assigned = useRef('')
@@ -88,13 +110,16 @@ function App({ profil, onBusy }) {
     setFisa(empty)
     const reference = doc(db, 'foiParcurs', sheetId)
     docRef.current = reference
+    let confirmedEmpty = false
     const unsubscribe = onSnapshot(
       reference,
       { includeMetadataChanges: true },
       (snapshot) => {
         if (!active) return
         const waiting = snapshot.metadata.hasPendingWrites
-        const unavailable = snapshot.metadata.fromCache && !snapshot.exists()
+        // O lună confirmată goală poate fi completată și după pierderea conexiunii.
+        if (!snapshot.metadata.fromCache || snapshot.exists()) confirmedEmpty = !snapshot.exists()
+        const unavailable = snapshot.metadata.fromCache && !snapshot.exists() && !confirmedEmpty
         setNewSheet(!snapshot.exists() && !unavailable)
         if (!timerRef.current) setPending(waiting)
         // Nu suprascriem ceea ce tastează șoferul înainte de sincronizare.
@@ -115,11 +140,13 @@ function App({ profil, onBusy }) {
         }
         setLoaded(!unavailable)
         setStatus(
-          waiting
-            ? 'Modificări în așteptarea serverului'
-            : snapshot.metadata.fromCache
-              ? 'Date locale · conexiunea nu este confirmată'
-              : 'Sincronizat cu Firebase',
+          unavailable
+            ? 'Deschide această lună cu internet înainte de a o folosi offline.'
+            : waiting
+              ? 'Modificări în așteptarea serverului'
+              : snapshot.metadata.fromCache
+                ? 'Date locale · conexiunea nu este confirmată'
+                : 'Sincronizat cu Firebase',
         )
       },
       (error) => {
@@ -228,10 +255,11 @@ function App({ profil, onBusy }) {
     setStatus('Modificări nesincronizate...')
     clearTimeout(timerRef.current)
     const reference = docRef.current
-    timerRef.current = setTimeout(() => {
+    flushRef.current = () => {
       timerRef.current = null
       saveNow(reference, dataRef.current)
-    }, 650)
+    }
+    timerRef.current = setTimeout(flushRef.current, 650)
   }
 
   function changeMonth(next) {
@@ -274,7 +302,9 @@ function App({ profil, onBusy }) {
   }
   return (
     <div className="application">
-      {page === 'acasa' && <News />}
+      <Connection {...{ pending, failed, status }} />
+      {page === 'alerts' && <h2>Centru de notificări</h2>}
+      {['acasa', 'alerts'].includes(page) && <News expanded={page === 'alerts'} />}
       {failed && (
         <div role="alert" className="ops">
           Salvarea nu a fost confirmată. Am păstrat copia în această pagină. Nu închide fereastra.
@@ -337,6 +367,8 @@ function App({ profil, onBusy }) {
           key={uid}
           uid={uid}
           profile={profil}
+          alertsOnly={page === 'alerts'}
+          countAlerts={countAlerts}
           assignment={assignment}
           issues={issues}
           reviews={reviews}
@@ -426,14 +458,11 @@ function App({ profil, onBusy }) {
                 }
                 return
               }
-              setPage(key === 'alerts' ? 'acasa' : key)
-              requestAnimationFrame(() =>
-                key === 'alerts'
-                  ? document.getElementById('alerts')?.scrollIntoView({ block: 'center' })
-                  : window.scrollTo(0, 0),
-              )
+              setPage(key)
+              window.scrollTo(0, 0)
             }}
           >
+            <NavIcon name={key} count={key === 'alerts' ? alertCount : 0} />
             {title}
           </button>
         ))}

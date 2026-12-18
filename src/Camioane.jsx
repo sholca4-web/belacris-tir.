@@ -105,6 +105,8 @@ export default function Camioane({
   profile,
   plate,
   open,
+  alertsOnly,
+  countAlerts,
   setPage,
 }) {
   const [rows, setRows] = useState([])
@@ -187,6 +189,9 @@ export default function Camioane({
     alerts.length +
     reviews.rows.filter((r) => r.state === 'Returnată').length +
     issues.rows.filter((r) => r.state !== 'Rezolvată').length
+  useEffect(() => {
+    countAlerts?.(count)
+  }, [count, countAlerts])
   function scope(id) {
     if (id === personalKey) return 'personal'
     return vehicles.find((v) => v.id === id)?.vehicleType === 'trailer' ? 'trailer' : 'tractor'
@@ -290,63 +295,74 @@ export default function Camioane({
   }
   if (!open)
     return (
-      <main className="fleet menu">
-        <h2>Bine ai venit{profile.name ? ', ' + profile.name : ''}!</h2>
-        <p>
-          {new Date(day + 'T12:00:00').toLocaleDateString('ro-RO', {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-          })}
-        </p>
-        <div className="opline">
-          <strong>
-            {stats.count} curse · {Number(stats.total.toFixed(2))} km
-          </strong>
-          {!!assigned.length && <span>Alocare · {assigned.join(' / ')}</span>}
-          <button onClick={() => document.getElementById('alerts').scrollIntoView({ behavior: 'smooth' })}>
-            Notificări · {count}
-          </button>
-        </div>
-        <div className="choices">
-          <button onClick={() => setPage('sofer')}>
-            <Icon />
-            <i aria-hidden="true">
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="M5 19 19 5M6 5h13v13" />
-              </svg>
-            </i>
-            <strong>Foaie de parcurs</strong>
-            <span>Trasee, alimentări, kilometri și semnături</span>
-          </button>
-          <button onClick={() => setPage('camioane')}>
-            <Icon truck />
-            <i aria-hidden="true">
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="M5 19 19 5M6 5h13v13" />
-              </svg>
-            </i>
-            <strong>Documente și termene</strong>
-            <span>Acte personale, TIR și remorci</span>
-            {!!alerts.length && <b>Termene de verificat · {alerts.length}</b>}
-          </button>
-        </div>
-        <h3 id="alerts">Notificări și activitate</h3>
+      <main className={alertsOnly ? 'fleet menu alert-center' : 'fleet menu'}>
+        {!alertsOnly && (
+          <>
+            <h2>Bine ai venit{profile.name ? ', ' + profile.name : ''}!</h2>
+            <p>
+              {new Date(day + 'T12:00:00').toLocaleDateString('ro-RO', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+              })}
+            </p>
+            <div className="opline">
+              <strong>
+                {stats.count} curse · {Number(stats.total.toFixed(2))} km
+              </strong>
+              {!!assigned.length && <span>Alocare · {assigned.join(' / ')}</span>}
+              <button onClick={() => setPage('alerts')}>Notificări · {count}</button>
+            </div>
+            <div className="choices">
+              <button onClick={() => setPage('sofer')}>
+                <Icon />
+                <i aria-hidden="true">
+                  <svg
+                    width="22"
+                    height="22"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <path d="M5 19 19 5M6 5h13v13" />
+                  </svg>
+                </i>
+                <strong>Foaie de parcurs</strong>
+                <span>Trasee, alimentări, kilometri și semnături</span>
+              </button>
+              <button onClick={() => setPage('camioane')}>
+                <Icon truck />
+                <i aria-hidden="true">
+                  <svg
+                    width="22"
+                    height="22"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <path d="M5 19 19 5M6 5h13v13" />
+                  </svg>
+                </i>
+                <strong>Documente și termene</strong>
+                <span>Acte personale, TIR și remorci</span>
+                {!!alerts.length && <b>Termene de verificat · {alerts.length}</b>}
+              </button>
+            </div>
+          </>
+        )}
+        <h3 id="alerts">{alertsOnly ? 'Activitate și termene' : 'Notificări și activitate'}</h3>
+        {alertsOnly && (
+          <p>
+            {!ready || !reviews.ready || !issues.ready
+              ? 'Se verifică registrele…'
+              : count
+                ? count + ' de verificat'
+                : 'Nicio alertă activă în datele disponibile'}
+          </p>
+        )}
         {reviews.error ||
           reviews.rows.slice(0, 12).map((r) => (
             <button className="deadline" key={r.id} onClick={() => onSheet(r.sheet.luna)}>

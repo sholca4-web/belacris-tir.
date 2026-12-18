@@ -1,3 +1,4 @@
+import { AdminBar } from './MobileNav'
 import { OwnerTools, RemoveSheet } from './OwnerTools'
 import { Hub } from './Hub'
 import { Archive, Versions } from './Archive'
@@ -143,6 +144,14 @@ export default function Soferi({ principal }) {
     <main className="beacris-admin">
       {!selected && (
         <>
+          <AdminBar
+            {...{ principal, people, waiting }}
+            select={(next) => {
+              setFinance(false)
+              setPeople(next)
+              setQuery('')
+            }}
+          />
           <div className="admin-head">
             <div>
               <small>ADMINISTRARE</small>
